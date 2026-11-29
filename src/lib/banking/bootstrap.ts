@@ -2,6 +2,7 @@ import { generateAccountNumber } from "@/lib/banking/format";
 import {
   createAccount,
   createCard,
+  deleteTransaction,
   getAccountForUser,
   getCardForUser,
   getTransactionsForUser,
@@ -32,7 +33,19 @@ export async function getOrBootstrapAccount(
       getCardForUser(userId),
       getTransactionsForUser(userId),
     ]);
-    return { account: existing, card: card!, transactions };
+    // Remove only the transactions created by the former signup bootstrap.
+    // User-created deposits, transfers, and payments must remain untouched.
+    const legacySeedTransactions = transactions.filter((transaction) =>
+      transaction.id.startsWith(`btx_${userId}_seed_`),
+    );
+    if (legacySeedTransactions.length > 0) {
+      await Promise.all(legacySeedTransactions.map((transaction) => deleteTransaction(transaction.id)));
+    }
+    return {
+      account: existing,
+      card: card!,
+      transactions: transactions.filter((transaction) => !legacySeedTransactions.includes(transaction)),
+    };
   }
 
   const now = new Date();

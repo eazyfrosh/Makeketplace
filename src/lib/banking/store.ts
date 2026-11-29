@@ -112,6 +112,14 @@ export async function createTransaction(tx: Transaction): Promise<void> {
   demoStore().transactions.set(tx.id, tx);
 }
 
+export async function deleteTransaction(transactionId: string): Promise<void> {
+  if (adminDb) {
+    await adminDb.collection(TRANSACTIONS).doc(transactionId).delete();
+    return;
+  }
+  demoStore().transactions.delete(transactionId);
+}
+
 export async function getTransactionById(transactionId: string): Promise<Transaction | null> {
   if (adminDb) {
     const snap = await adminDb.collection(TRANSACTIONS).doc(transactionId).get();
