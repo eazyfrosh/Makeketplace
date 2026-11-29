@@ -1,8 +1,7 @@
-import { generateAccountNumber, generateReference } from "@/lib/banking/format";
+import { generateAccountNumber } from "@/lib/banking/format";
 import {
   createAccount,
   createCard,
-  createTransaction,
   getAccountForUser,
   getCardForUser,
   getTransactionsForUser,
@@ -18,11 +17,10 @@ function randomCvv() {
 }
 
 /**
- * Creates a new licensee's starting state on first visit: one current
- * account, one virtual card, and a handful of seed transactions — mirrors
- * Novaofficial's own onboarding.ts (welcome bonus, salary, a couple of
- * spends) so the dashboard isn't empty on day one. Idempotent: a second
- * call for a user who already has an account is a no-op.
+ * Creates a new licensee's starting state on first visit: one empty current
+ * account and one virtual card. New accounts must not receive a signup bonus,
+ * seed transactions, or any other opening balance. Idempotent: a second call
+ * for a user who already has an account is a no-op.
  */
 export async function getOrBootstrapAccount(
   userId: string,
@@ -40,24 +38,13 @@ export async function getOrBootstrapAccount(
   const now = new Date();
   const accountId = `bacc_${userId}`;
 
-  const seed: { desc: string; amount: number; type: Transaction["type"]; direction: "credit" | "debit" }[] = [
-    { desc: "Welcome bonus", amount: 50, type: "deposit", direction: "credit" },
-    { desc: "Salary deposit", amount: 3200, type: "deposit", direction: "credit" },
-    { desc: "Grocery Mart", amount: 84.32, type: "card_payment", direction: "debit" },
-    { desc: "Electric Co. bill", amount: 120.5, type: "withdrawal", direction: "debit" },
-  ];
-  const startingBalance = seed.reduce(
-    (sum, s) => sum + (s.direction === "credit" ? s.amount : -s.amount),
-    0,
-  );
-
   const account: Account = {
     id: accountId,
     userId,
     type: "current",
     name: "Current Account",
     accountNumber: generateAccountNumber(),
-    balance: Math.round(startingBalance * 100) / 100,
+    balance: 0,
     currency: "USD",
     isPrimary: true,
     status: "active",
@@ -83,23 +70,10 @@ export async function getOrBootstrapAccount(
     createdAt: now.toISOString(),
   };
 
-  const transactions: Transaction[] = seed.map((s, i) => ({
-    id: `btx_${userId}_seed_${i}`,
-    userId,
-    accountId,
-    type: s.type,
-    direction: s.direction,
-    amount: s.amount,
-    currency: "USD",
-    status: "completed",
-    reference: generateReference(),
-    description: s.desc,
-    createdAt: new Date(now.getTime() - (seed.length - i) * 86_400_000).toISOString(),
-  }));
+  const transactions: Transaction[] = [];
 
   await createAccount(account);
   await createCard(card);
-  await Promise.all(transactions.map((tx) => createTransaction(tx)));
 
   return { account, card, transactions };
 }
