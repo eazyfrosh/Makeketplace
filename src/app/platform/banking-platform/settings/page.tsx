@@ -2,11 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CreditCard, KeyRound, Loader2, ReceiptText, Snowflake, Sparkles, Sun, User } from "lucide-react";
+import { CreditCard, KeyRound, Loader2, Plus, ReceiptText, Snowflake, Sparkles, Sun, User } from "lucide-react";
 import { toast } from "sonner";
 
 import { useBankingAccount } from "@/lib/banking/use-account";
-import { adjustOwnBalance, setAccountStatus, setPin, updateOwnProfile } from "@/lib/banking/client";
+import { adjustOwnBalance, createBankingAccount, setAccountStatus, setPin, updateOwnProfile } from "@/lib/banking/client";
+import { maskAccountNumber } from "@/lib/banking/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function BankingSettingsPage() {
   const { data, loading, error, reload } = useBankingAccount();
   const [togglingAccount, setTogglingAccount] = React.useState(false);
+  const [newAccountName, setNewAccountName] = React.useState("");
+  const [creatingAccount, setCreatingAccount] = React.useState(false);
 
   const [profileInitialized, setProfileInitialized] = React.useState(false);
   const [firstName, setFirstName] = React.useState("");
@@ -72,6 +75,26 @@ export default function BankingSettingsPage() {
       toast.error(err instanceof Error ? err.message : "Failed to update account.");
     } finally {
       setTogglingAccount(false);
+    }
+  }
+
+  async function handleCreateAccount(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newAccountName.trim();
+    if (name.length < 2 || name.length > 40) {
+      toast.error("Account name must be between 2 and 40 characters.");
+      return;
+    }
+    setCreatingAccount(true);
+    try {
+      await createBankingAccount(name);
+      toast.success(`${name} created with a $0.00 balance.`);
+      setNewAccountName("");
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to create account.");
+    } finally {
+      setCreatingAccount(false);
     }
   }
 
@@ -180,6 +203,45 @@ export default function BankingSettingsPage() {
                     {savingProfile ? "Saving…" : "Save profile"}
                   </Button>
                 </form>
+              </CardContent>
+            </Card>
+
+            <Card className="mt-6">
+              <CardHeader>
+                <CardTitle className="text-base">Your accounts</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {data.accounts.map((account) => (
+                    <div key={account.id} className="border-border/60 flex items-center justify-between gap-3 rounded-xl border p-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {account.name} {account.isPrimary && <span className="text-muted-foreground font-normal">(primary)</span>}
+                        </p>
+                        <p className="text-muted-foreground mt-0.5 text-xs">
+                          {maskAccountNumber(account.accountNumber)} · {account.status}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold">
+                        {account.currency} {account.balance.toFixed(2)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <form onSubmit={handleCreateAccount} className="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={newAccountName}
+                    onChange={(e) => setNewAccountName(e.target.value)}
+                    placeholder="e.g. Savings Account"
+                    maxLength={40}
+                    aria-label="New account name"
+                  />
+                  <Button type="submit" disabled={creatingAccount} className="shrink-0">
+                    <Plus className="size-3.5" />
+                    {creatingAccount ? "Creating…" : "Create account"}
+                  </Button>
+                </form>
+                <p className="text-muted-foreground mt-2 text-xs">Every new account starts empty with a $0.00 balance.</p>
               </CardContent>
             </Card>
 

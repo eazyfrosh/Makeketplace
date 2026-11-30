@@ -17,6 +17,49 @@ function randomCvv() {
   return String(Math.floor(100 + Math.random() * 899));
 }
 
+export async function createEmptyAccount(
+  userId: string,
+  cardholderName: string,
+  name: string,
+  isPrimary: boolean,
+): Promise<{ account: Account; card: BankCard }> {
+  const now = new Date();
+  const accountId = `bacc_${userId}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const account: Account = {
+    id: accountId,
+    userId,
+    type: "current",
+    name,
+    accountNumber: generateAccountNumber(),
+    balance: 0,
+    currency: "USD",
+    isPrimary,
+    status: "active",
+    createdAt: now.toISOString(),
+  };
+  const card: BankCard = {
+    id: `bcard_${accountId}`,
+    userId,
+    accountId,
+    type: "virtual",
+    network: "visa",
+    cardholderName: cardholderName.toUpperCase(),
+    cardNumber: randomCardNumber(),
+    expiryMonth: "12",
+    expiryYear: String(now.getFullYear() + 4),
+    cvv: randomCvv(),
+    pin: "1234",
+    status: "active",
+    dailyLimit: 2000,
+    monthlyLimit: 20000,
+    color: "from-indigo-600 to-violet-600",
+    createdAt: now.toISOString(),
+  };
+  await createAccount(account);
+  await createCard(card);
+  return { account, card };
+}
+
 /**
  * Creates a new licensee's starting state on first visit: one empty current
  * account and one virtual card. New accounts must not receive a signup bonus,
@@ -48,45 +91,7 @@ export async function getOrBootstrapAccount(
     };
   }
 
-  const now = new Date();
-  const accountId = `bacc_${userId}`;
+  const { account, card } = await createEmptyAccount(userId, cardholderName, "Current Account", true);
 
-  const account: Account = {
-    id: accountId,
-    userId,
-    type: "current",
-    name: "Current Account",
-    accountNumber: generateAccountNumber(),
-    balance: 0,
-    currency: "USD",
-    isPrimary: true,
-    status: "active",
-    createdAt: now.toISOString(),
-  };
-
-  const card: BankCard = {
-    id: `bcard_${userId}`,
-    userId,
-    accountId,
-    type: "virtual",
-    network: "visa",
-    cardholderName: cardholderName.toUpperCase(),
-    cardNumber: randomCardNumber(),
-    expiryMonth: "12",
-    expiryYear: String(now.getFullYear() + 4),
-    cvv: randomCvv(),
-    pin: "1234",
-    status: "active",
-    dailyLimit: 2000,
-    monthlyLimit: 20000,
-    color: "from-indigo-600 to-violet-600",
-    createdAt: now.toISOString(),
-  };
-
-  const transactions: Transaction[] = [];
-
-  await createAccount(account);
-  await createCard(card);
-
-  return { account, card, transactions };
+  return { account, card, transactions: [] };
 }

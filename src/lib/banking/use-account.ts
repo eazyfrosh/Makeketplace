@@ -7,6 +7,7 @@ import type { Account, Transaction } from "@/lib/banking/types";
 
 interface AccountState {
   account: Account;
+  accounts: Account[];
   card: RedactedCard;
   transactions: Transaction[];
   hasPin: boolean;

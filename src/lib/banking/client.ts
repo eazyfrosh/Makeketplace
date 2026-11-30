@@ -64,6 +64,7 @@ export type RedactedCard = Omit<BankCard, "cardNumber" | "cvv" | "pin">;
 
 export function getAccount(): Promise<{
   account: Account;
+  accounts: Account[];
   card: RedactedCard;
   transactions: Transaction[];
   hasPin: boolean;
@@ -72,6 +73,10 @@ export function getAccount(): Promise<{
   syncWarning: string | null;
 }> {
   return api("/api/banking/account");
+}
+
+export function createBankingAccount(name: string): Promise<{ account: Account }> {
+  return api("/api/banking/accounts", { method: "POST", body: JSON.stringify({ name }) });
 }
 
 export function updateOwnProfile(input: {

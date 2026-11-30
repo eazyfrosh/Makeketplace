@@ -48,6 +48,22 @@ export async function getAccountForUser(userId: string): Promise<Account | null>
   return Array.from(demoStore().accounts.values()).find((a) => a.userId === userId) ?? null;
 }
 
+export async function getAccountsForUser(userId: string): Promise<Account[]> {
+  if (adminDb) {
+    const snap = await adminDb.collection(ACCOUNTS).where("userId", "==", userId).get();
+    return snap.docs.map((doc) => doc.data() as Account);
+  }
+  return Array.from(demoStore().accounts.values()).filter((account) => account.userId === userId);
+}
+
+export async function getAccountById(accountId: string): Promise<Account | null> {
+  if (adminDb) {
+    const snap = await adminDb.collection(ACCOUNTS).doc(accountId).get();
+    return snap.exists ? (snap.data() as Account) : null;
+  }
+  return demoStore().accounts.get(accountId) ?? null;
+}
+
 export async function createAccount(account: Account): Promise<void> {
   if (adminDb) {
     await adminDb.collection(ACCOUNTS).doc(account.id).set(account);

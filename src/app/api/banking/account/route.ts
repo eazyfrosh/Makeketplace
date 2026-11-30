@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
 import { verifyBankingSession } from "@/lib/banking/session";
 import { getOrBootstrapAccount } from "@/lib/banking/bootstrap";
-import { getBankingProfile } from "@/lib/banking/store";
+import { getAccountsForUser, getBankingProfile } from "@/lib/banking/store";
 import { syncUserToNovaBank } from "@/lib/banking/novabank-sync";
 
 export async function GET(request: Request) {
@@ -24,6 +24,9 @@ export async function GET(request: Request) {
     caller.uid,
     `${profile.firstName ?? caller.email.split("@")[0] ?? "CARDHOLDER"}`,
   );
+  const accounts = (await getAccountsForUser(caller.uid)).sort(
+    (a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.createdAt.localeCompare(b.createdAt),
+  );
 
   // Reconcile the standalone NovaBank view whenever the authoritative
   // EazyTool banking dashboard loads. This also repairs older adjustments
@@ -35,6 +38,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     account,
+    accounts,
     card: { ...card, cardNumber: undefined, cvv: undefined, pin: undefined },
     transactions: transactions.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     hasPin: Boolean(profile?.transactionPin),
