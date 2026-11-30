@@ -38,8 +38,8 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
     }
     setSubmitting(true);
     try {
-      await registerBankingAccount({ email, password, firstName, lastName });
-      toast.success("Banking account created.");
+      const result = await registerBankingAccount({ email, password, firstName, lastName });
+      toast.success(result.existing ? "Signed in to your banking account." : "Banking account created.");
       onSuccess();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create your banking account.");

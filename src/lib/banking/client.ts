@@ -44,12 +44,13 @@ export async function registerBankingAccount(input: {
   password: string;
   firstName: string;
   lastName: string;
-}): Promise<void> {
-  const { token } = await api<{ token: string }>("/api/banking/auth/register", {
+}): Promise<{ existing: boolean }> {
+  const { token, existing = false } = await api<{ token: string; existing?: boolean }>("/api/banking/auth/register", {
     method: "POST",
     body: JSON.stringify(input),
   });
   setBankingSessionToken(token);
+  return { existing };
 }
 
 export async function loginBankingAccount(input: { email: string; password: string }): Promise<void> {

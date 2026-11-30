@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { verifyCaller } from "@/lib/licensing/verify-auth";
-import { hashSecret } from "@/lib/banking/crypto";
+import { hashSecret, verifySecret } from "@/lib/banking/crypto";
 import { signBankingSession } from "@/lib/banking/session";
 import { getBankingProfile, setBankingProfile } from "@/lib/banking/store";
 import { getOrBootstrapAccount } from "@/lib/banking/bootstrap";
@@ -32,7 +32,14 @@ export async function POST(request: Request) {
 
   const existing = await getBankingProfile(caller.uid);
   if (existing?.passwordHash) {
-    return NextResponse.json({ error: "A banking account already exists for this user." }, { status: 409 });
+    if (!verifySecret(password, existing.passwordHash)) {
+      return NextResponse.json(
+        { error: "A banking account already exists. Sign in with the correct banking password." },
+        { status: 409 },
+      );
+    }
+    const token = await signBankingSession(caller.uid);
+    return NextResponse.json({ token, existing: true });
   }
 
   const now = new Date().toISOString();
