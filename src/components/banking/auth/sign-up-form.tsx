@@ -9,18 +9,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { useAuth } from "@/context/auth-context";
 
 export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => void; onSwitchToSignIn: () => void }) {
-  const [firstName, setFirstName] = React.useState("");
-  const [lastName, setLastName] = React.useState("");
-  const [email, setEmail] = React.useState("");
+  const { user } = useAuth();
+  const [firstName = "", ...nameParts] = (user?.name ?? "").trim().split(/\s+/);
+  const lastName = nameParts.join(" ");
+  const email = user?.email ?? "";
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!firstName.trim() || !lastName.trim()) {
+    if (!firstName.trim()) {
       toast.error("Enter your first and last name.");
       return;
     }
@@ -57,7 +59,7 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
         <div>
           <h2 className="font-semibold">Create your banking account</h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            A separate sign-in for the Banking Platform, tied to your Nexova account.
+            Your name and email come from your EazyTool account.
           </p>
         </div>
         <form onSubmit={handleSubmit} className="flex w-full flex-col gap-3">
@@ -67,7 +69,7 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
               <Input
                 id="banking-signup-first-name"
                 value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
+                readOnly
                 autoComplete="given-name"
               />
             </div>
@@ -76,7 +78,7 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
               <Input
                 id="banking-signup-last-name"
                 value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
+                readOnly
                 autoComplete="family-name"
               />
             </div>
@@ -87,7 +89,7 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
               id="banking-signup-email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              readOnly
               autoComplete="email"
               placeholder="you@example.com"
             />

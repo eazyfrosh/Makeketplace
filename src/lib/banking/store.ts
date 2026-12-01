@@ -6,6 +6,7 @@
 // pure Node logic (crypto.ts, the rate-limit shape).
 import { adminDb, isAdminDbConfigured } from "@/lib/licensing/admin-db";
 import type { Account, BankCard, BankingProfile, Transaction } from "@/lib/banking/types";
+import { getBankingIdentity } from "@/lib/banking/identity";
 
 export const isBankingBackendDurable = isAdminDbConfigured;
 
@@ -193,7 +194,13 @@ export async function updateTransaction(tx: Transaction): Promise<void> {
 export async function getBankingProfile(userId: string): Promise<BankingProfile | null> {
   if (adminDb) {
     const snap = await adminDb.collection(PROFILES).doc(userId).get();
-    return snap.exists ? (snap.data() as BankingProfile) : null;
+    if (!snap.exists) return null;
+    const profile = snap.data() as BankingProfile;
+    const identity = await getBankingIdentity(userId);
+    if (profile.email !== identity.email || profile.firstName !== identity.firstName || profile.lastName !== identity.lastName) {
+      await snap.ref.update({ ...identity, updatedAt: new Date().toISOString() });
+    }
+    return { ...profile, ...identity };
   }
   return demoStore().profiles.get(userId) ?? null;
 }

@@ -5,6 +5,7 @@ import { hashSecret, verifySecret } from "@/lib/banking/crypto";
 import { signBankingSession } from "@/lib/banking/session";
 import { getBankingProfile, setBankingProfile } from "@/lib/banking/store";
 import { getOrBootstrapAccount } from "@/lib/banking/bootstrap";
+import { getBankingIdentity } from "@/lib/banking/identity";
 
 interface RegisterBody {
   email: string;
@@ -18,12 +19,10 @@ export async function POST(request: Request) {
   if (!caller) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as RegisterBody | null;
-  const email = body?.email?.trim().toLowerCase();
+  const { email, firstName, lastName } = await getBankingIdentity(caller.uid);
   const password = body?.password;
-  const firstName = body?.firstName?.trim();
-  const lastName = body?.lastName?.trim();
 
-  if (!email || !email.includes("@") || !password || password.length < 8 || !firstName || !lastName) {
+  if (!password || password.length < 8) {
     return NextResponse.json(
       { error: "Enter a valid email, a password of at least 8 characters, and your name." },
       { status: 400 },

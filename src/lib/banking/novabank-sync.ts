@@ -26,7 +26,7 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
   if (!sharedSecret) return { ok: false, error: "NovaBank synchronization is not configured." };
 
   const profile = await getBankingProfile(userId);
-  if (!profile?.email || !profile.firstName || !profile.lastName) {
+  if (!profile?.email || !profile.firstName) {
     return { ok: false, error: "The user must complete Banking Platform sign-up first." };
   }
 
