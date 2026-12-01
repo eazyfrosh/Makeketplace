@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getAccountForUser, getBankingProfile, getTransactionsForUser } from "@/lib/banking/store";
+import { getAccountForUser, getBankingProfile, getTransactionsForUser, repairStarterBankingData } from "@/lib/banking/store";
 import type { TransactionType } from "@/lib/banking/types";
 
 const NOVABANK_APP_URL = "https://novabankofficial.app";
@@ -30,6 +30,7 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
     return { ok: false, error: "The user must complete Banking Platform sign-up first." };
   }
 
+  await repairStarterBankingData(userId);
   const [account, transactions] = await Promise.all([
     getAccountForUser(userId),
     getTransactionsForUser(userId),

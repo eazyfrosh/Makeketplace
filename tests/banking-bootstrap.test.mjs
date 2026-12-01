@@ -15,6 +15,7 @@ test("new banking users start empty and cannot inherit another user's balance or
     exports,
     require: (name) => name.endsWith("/format") ? { generateAccountNumber: () => "1234567890" } : {
       getAccountForUser: async (uid) => accounts.get(uid),
+      repairStarterBankingData: async () => {},
       getCardForUser: async (uid) => cards.get(uid),
       getTransactionsForUser: async (uid) => history.get(uid) ?? [],
       createAccount: async (account) => accounts.set(account.userId, account),

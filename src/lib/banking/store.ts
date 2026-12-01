@@ -15,6 +15,44 @@ const CARDS = "bankingCards";
 const PROFILES = "bankingProfiles";
 const RATE_LIMITS = "bankingRateLimits";
 
+/** Remove the former onboarding fixtures exactly once, atomically with the balance repair. */
+export async function repairStarterBankingData(userId: string): Promise<void> {
+  const repair = (accounts: Account[], transactions: Transaction[]) => accounts.map((account) => {
+    const ledger = transactions.filter((item) => item.accountId === account.id);
+    const seeds = ledger.filter((item) => item.id.startsWith(`btx_${userId}_seed_`));
+    const remaining = ledger.filter((item) => !seeds.includes(item));
+    const net = seeds.reduce((sum, item) => sum + (item.direction === "credit" ? 1 : -1) * Math.round(item.amount * 100), 0);
+    const balanceMinor = Math.round(account.balance * 100);
+    // Earlier cleanup removed the fixtures without correcting the opening balance.
+    const orphanedStarter = account.id === `bacc_${userId}` && ledger.length === 0 && balanceMinor === 304518;
+    const nextBalance = seeds.length ? (remaining.length ? (balanceMinor - net) / 100 : 0) : orphanedStarter ? 0 : account.balance;
+    return { account, seeds, nextBalance };
+  });
+  if (adminDb) {
+    const db = adminDb;
+    await db.runTransaction(async (transaction) => {
+      const accounts = await transaction.get(db.collection(ACCOUNTS).where("userId", "==", userId));
+      const ledger = await transaction.get(db.collection(TRANSACTIONS).where("userId", "==", userId));
+      for (const item of repair(accounts.docs.map((doc) => doc.data() as Account), ledger.docs.map((doc) => doc.data() as Transaction))) {
+        for (const seed of item.seeds) {
+          transaction.set(db.collection("bankingStarterArchive").doc(seed.id), seed);
+          transaction.delete(db.collection(TRANSACTIONS).doc(seed.id));
+        }
+        if (item.account.balance !== item.nextBalance) {
+          transaction.set(db.collection("bankingStarterArchive").doc(item.account.id), { ...item.account, repairedAt: new Date().toISOString() });
+          transaction.update(db.collection(ACCOUNTS).doc(item.account.id), { balance: item.nextBalance });
+        }
+      }
+    });
+    return;
+  }
+  const store = demoStore();
+  for (const item of repair(await getAccountsForUser(userId), await getTransactionsForUser(userId))) {
+    for (const seed of item.seeds) store.transactions.delete(seed.id);
+    store.accounts.set(item.account.id, { ...item.account, balance: item.nextBalance });
+  }
+}
+
 declare global {
   var __nexovaBankingDemoStore:
     | {
