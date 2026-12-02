@@ -7,6 +7,7 @@ import { signBankingSession } from "@/lib/banking/session";
 import { checkAndRecordPinAttempt } from "@/lib/banking/store";
 import { getOrBootstrapAccount } from "@/lib/banking/bootstrap";
 import { createOwnedBankingProfile } from "@/lib/banking/owned-profiles";
+import { syncNovaBankCredential } from "@/lib/banking/novabank";
 
 interface RegisterBody {
   email: string;
@@ -53,6 +54,11 @@ export async function POST(request: Request) {
   }
 
   await getOrBootstrapAccount(profileId, `${firstName} ${lastName}`);
+
+  const novaBankSync = await syncNovaBankCredential({ email, password, firstName, lastName });
+  if (!novaBankSync.ok) {
+    console.warn("[banking/auth/register] NovaBank credential sync skipped:", novaBankSync.error);
+  }
 
   const token = await signBankingSession(profileId, caller.uid);
   return NextResponse.json({ token });

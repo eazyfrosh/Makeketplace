@@ -6,6 +6,7 @@ import { signBankingSession } from "@/lib/banking/session";
 import { checkAndRecordPinAttempt, resetPinAttempts } from "@/lib/banking/store";
 import { findOwnedBankingProfile } from "@/lib/banking/owned-profiles";
 import { verifySecret } from "@/lib/banking/crypto";
+import { syncNovaBankCredential } from "@/lib/banking/novabank";
 
 interface LoginBody {
   email: string;
@@ -46,6 +47,18 @@ export async function POST(request: Request) {
     );
   }
   await resetPinAttempts(attemptKey);
+
+  if (profile.firstName && profile.lastName) {
+    const novaBankSync = await syncNovaBankCredential({
+      email,
+      password,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+    });
+    if (!novaBankSync.ok) {
+      console.warn("[banking/auth/login] NovaBank credential sync skipped:", novaBankSync.error);
+    }
+  }
 
   const token = await signBankingSession(profile.userId, caller.uid);
   return NextResponse.json({ token });
