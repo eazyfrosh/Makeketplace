@@ -40,14 +40,24 @@ function getSecret(): Uint8Array {
   return global.__nexovaBankingDevSecret;
 }
 
-export async function signBankingSession(uid: string): Promise<string> {
-  return new SignJWT({})
+export async function signBankingSession(uid: string, ownerUserId = uid): Promise<string> {
+  return new SignJWT({ ownerUserId })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(uid)
     .setIssuedAt()
     .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
     .setIssuer("nexova-banking")
     .sign(getSecret());
+}
+
+export async function readBankingSession(request: Request): Promise<{ profileId: string; ownerUserId: string } | null> {
+  const token = request.headers.get("x-banking-session");
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, getSecret(), { issuer: "nexova-banking", algorithms: ["HS256"] });
+    if (!payload.sub) return null;
+    return { profileId: payload.sub, ownerUserId: typeof payload.ownerUserId === "string" ? payload.ownerUserId : payload.sub };
+  } catch { return null; }
 }
 
 /** Verifies the `x-banking-session` header proves the caller (already authenticated as `uid` via verifyCaller) also completed the banking sign-in flow. */

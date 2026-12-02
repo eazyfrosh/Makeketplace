@@ -68,6 +68,8 @@ export interface BankCard {
 
 /** Server-side only — never returned by any GET route. */
 export interface BankingProfile {
+  /** EazyTool owner of this separate banking login. Absent on legacy profiles. */
+  ownerUserId?: string;
   userId: string;
   transactionPin: string | null;
   /** The banking-specific sign-in credential — set once at sign-up, distinct from the Nexova account's own login. Absent until the licensee signs up for banking access. */

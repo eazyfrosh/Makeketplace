@@ -238,10 +238,10 @@ export default function BankingSettingsPage() {
                   />
                   <Button type="submit" disabled={creatingAccount} className="shrink-0">
                     <Plus className="size-3.5" />
-                    {creatingAccount ? "Creating…" : "Create account"}
+                    {creatingAccount ? "Creating…" : "Add account to this profile"}
                   </Button>
                 </form>
-                <p className="text-muted-foreground mt-2 text-xs">Every new account starts empty with a $0.00 balance.</p>
+                <p className="text-muted-foreground mt-2 text-xs">These accounts share this banking profile&apos;s login and start at $0.00. For a separate name, email and password, choose “Create banking profile” above.</p>
               </CardContent>
             </Card>
 

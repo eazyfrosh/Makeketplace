@@ -9,13 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { useAuth } from "@/context/auth-context";
 
 export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => void; onSwitchToSignIn: () => void }) {
-  const { user } = useAuth();
-  const [firstName = "", ...nameParts] = (user?.name ?? "").trim().split(/\s+/);
-  const lastName = nameParts.join(" ");
-  const email = user?.email ?? "";
+  const [firstName, setFirstName] = React.useState("");
+  const [lastName, setLastName] = React.useState("");
+  const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -57,9 +55,9 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
           <UserPlus className="size-6" />
         </span>
         <div>
-          <h2 className="font-semibold">Create your banking account</h2>
+          <h2 className="font-semibold">Create a banking profile</h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            Your name and email come from your EazyTool account.
+            Create a separate login with its own balance and transaction history. You can create more profiles from your EazyTool account.
           </p>
         </div>
         <form onSubmit={handleSubmit} className="flex w-full flex-col gap-3">
@@ -69,7 +67,7 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
               <Input
                 id="banking-signup-first-name"
                 value={firstName}
-                readOnly
+                onChange={(event) => setFirstName(event.target.value)}
                 autoComplete="given-name"
               />
             </div>
@@ -78,7 +76,7 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
               <Input
                 id="banking-signup-last-name"
                 value={lastName}
-                readOnly
+                onChange={(event) => setLastName(event.target.value)}
                 autoComplete="family-name"
               />
             </div>
@@ -89,7 +87,7 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
               id="banking-signup-email"
               type="email"
               value={email}
-              readOnly
+              onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
               placeholder="you@example.com"
             />

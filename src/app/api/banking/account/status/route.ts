@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { verifyCaller } from "@/lib/licensing/verify-auth";
+import { verifyCaller } from "@/lib/banking/verify-auth";
 import { verifyBankingSession } from "@/lib/banking/session";
 import { getAccountForUser, updateAccount } from "@/lib/banking/store";
 import type { AccountStatus } from "@/lib/banking/types";

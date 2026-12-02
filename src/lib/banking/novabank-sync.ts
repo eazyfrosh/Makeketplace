@@ -47,6 +47,7 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
+        ...(profile.ownerUserId ? { bankingProfileId: profile.userId } : {}),
         email: profile.email,
         firstName: profile.firstName,
         lastName: profile.lastName,

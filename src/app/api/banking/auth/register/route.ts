@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 
 import { verifyCaller } from "@/lib/licensing/verify-auth";
-import { hashSecret, verifySecret } from "@/lib/banking/crypto";
+import { hashSecret } from "@/lib/banking/crypto";
+import { randomUUID } from "node:crypto";
 import { signBankingSession } from "@/lib/banking/session";
-import { getBankingProfile, setBankingProfile } from "@/lib/banking/store";
+import { checkAndRecordPinAttempt } from "@/lib/banking/store";
 import { getOrBootstrapAccount } from "@/lib/banking/bootstrap";
-import { getBankingIdentity } from "@/lib/banking/identity";
+import { createOwnedBankingProfile } from "@/lib/banking/owned-profiles";
 
 interface RegisterBody {
   email: string;
@@ -19,42 +20,40 @@ export async function POST(request: Request) {
   if (!caller) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) as RegisterBody | null;
-  const { email, firstName, lastName } = await getBankingIdentity(caller.uid);
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const firstName = typeof body?.firstName === "string" ? body.firstName.trim() : "";
+  const lastName = typeof body?.lastName === "string" ? body.lastName.trim() : "";
   const password = body?.password;
 
-  if (!password || password.length < 8) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !firstName || !lastName || firstName.length > 100 || lastName.length > 100 || typeof password !== "string" || password.length < 8 || password.length > 4096) {
     return NextResponse.json(
       { error: "Enter a valid email, a password of at least 8 characters, and your name." },
       { status: 400 },
     );
   }
 
-  const existing = await getBankingProfile(caller.uid);
-  if (existing?.passwordHash) {
-    if (!verifySecret(password, existing.passwordHash)) {
-      return NextResponse.json(
-        { error: "A banking account already exists. Sign in with the correct banking password." },
-        { status: 409 },
-      );
-    }
-    const token = await signBankingSession(caller.uid);
-    return NextResponse.json({ token, existing: true });
-  }
+  const attempt = await checkAndRecordPinAttempt(`banking-register:${caller.uid}`);
+  if (!attempt.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
+  const profileId = `bank_${randomUUID()}`;
 
   const now = new Date().toISOString();
-  await setBankingProfile({
-    userId: caller.uid,
-    transactionPin: existing?.transactionPin ?? null,
+  try { await createOwnedBankingProfile({
+    userId: profileId,
+    ownerUserId: caller.uid,
+    transactionPin: null,
     email,
     passwordHash: hashSecret(password),
     firstName,
     lastName,
-    createdAt: existing?.createdAt ?? now,
+    createdAt: now,
     updatedAt: now,
-  });
+  }); } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not create banking profile.";
+    return NextResponse.json({ error: message.includes("already registered") ? message : "Banking profile creation is temporarily unavailable." }, { status: message.includes("already registered") ? 409 : 503 });
+  }
 
-  await getOrBootstrapAccount(caller.uid, `${firstName} ${lastName}`);
+  await getOrBootstrapAccount(profileId, `${firstName} ${lastName}`);
 
-  const token = await signBankingSession(caller.uid);
+  const token = await signBankingSession(profileId, caller.uid);
   return NextResponse.json({ token });
 }

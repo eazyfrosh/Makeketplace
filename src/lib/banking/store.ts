@@ -196,6 +196,7 @@ export async function getBankingProfile(userId: string): Promise<BankingProfile 
     const snap = await adminDb.collection(PROFILES).doc(userId).get();
     if (!snap.exists) return null;
     const profile = snap.data() as BankingProfile;
+    if (profile.ownerUserId) return profile;
     const identity = await getBankingIdentity(userId);
     if (profile.email !== identity.email || profile.firstName !== identity.firstName || profile.lastName !== identity.lastName) {
       await snap.ref.update({ ...identity, updatedAt: new Date().toISOString() });

@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
 import { verifyBankingLogin } from "@/lib/banking/verify-login";
 import { signBankingSession } from "@/lib/banking/session";
-import { checkAndRecordPinAttempt, getBankingProfile, resetPinAttempts } from "@/lib/banking/store";
+import { checkAndRecordPinAttempt, resetPinAttempts } from "@/lib/banking/store";
+import { findOwnedBankingProfile } from "@/lib/banking/owned-profiles";
+import { verifySecret } from "@/lib/banking/crypto";
 
 interface LoginBody {
   email: string;
@@ -30,11 +32,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const profile = await getBankingProfile(caller.uid);
+  const profile = await findOwnedBankingProfile(caller.uid, email);
   if (!profile?.passwordHash || !profile.email) {
-    return NextResponse.json({ error: "No banking account found. Sign up first." }, { status: 404 });
+    return NextResponse.json({ error: "Incorrect banking email or password." }, { status: 401 });
   }
-  if (profile.email !== email || caller.email.toLowerCase() !== email || !await verifyBankingLogin({ uid: caller.uid, email, password, passwordHash: profile.passwordHash })) {
+  const valid = profile.ownerUserId
+    ? verifySecret(password, profile.passwordHash)
+    : caller.email.toLowerCase() === email && await verifyBankingLogin({ uid: caller.uid, email, password, passwordHash: profile.passwordHash });
+  if (!valid) {
     return NextResponse.json(
       { error: `Incorrect email or password. ${attempt.remaining} attempts remaining.` },
       { status: 401 },
@@ -42,6 +47,6 @@ export async function POST(request: Request) {
   }
   await resetPinAttempts(attemptKey);
 
-  const token = await signBankingSession(caller.uid);
+  const token = await signBankingSession(profile.userId, caller.uid);
   return NextResponse.json({ token });
 }

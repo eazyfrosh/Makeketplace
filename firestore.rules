@@ -87,6 +87,9 @@ service cloud.firestore {
     match /bankingProfiles/{profileId} {
       allow read, write: if false;
     }
+    match /bankingLoginEmails/{emailKey} {
+      allow read, write: if false;
+    }
     match /bankingRateLimits/{rateLimitId} {
       allow read, write: if false;
     }

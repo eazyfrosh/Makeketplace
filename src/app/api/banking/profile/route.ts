@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { verifyCaller } from "@/lib/licensing/verify-auth";
+import { verifyCaller } from "@/lib/banking/verify-auth";
 import { verifyBankingSession } from "@/lib/banking/session";
 import { getBankingProfile, setBankingProfile } from "@/lib/banking/store";
-import { getBankingIdentity } from "@/lib/banking/identity";
 
 interface UpdateBody {
   firstName?: string;
@@ -24,9 +23,10 @@ export async function PATCH(request: Request) {
   }
 
   const body = (await request.json().catch(() => null)) as UpdateBody | null;
-  const { firstName, lastName } = await getBankingIdentity(caller.uid);
-  if (body?.firstName?.trim() !== firstName || body?.lastName?.trim() !== lastName) {
-    return NextResponse.json({ error: "Your banking name matches your EazyTool account. Update your EazyTool profile to change it." }, { status: 400 });
+  const firstName = body?.firstName?.trim();
+  const lastName = body?.lastName?.trim();
+  if (!firstName || !lastName || firstName.length > 100 || lastName.length > 100) {
+    return NextResponse.json({ error: "Enter a first and last name of up to 100 characters each." }, { status: 400 });
   }
 
   const existing = await getBankingProfile(caller.uid);

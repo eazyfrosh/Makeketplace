@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { verifyCaller } from "@/lib/licensing/verify-auth";
+import { verifyCaller } from "@/lib/banking/verify-auth";
 import { verifyBankingSession } from "@/lib/banking/session";
 import { hashSecret, verifySecret } from "@/lib/banking/crypto";
 import { checkAndRecordPinAttempt, getBankingProfile, resetPinAttempts, setBankingProfile } from "@/lib/banking/store";
@@ -45,6 +45,7 @@ export async function POST(request: Request) {
   }
 
   await setBankingProfile({
+    ...existing,
     userId: caller.uid,
     transactionPin: hashSecret(pin),
     email: existing?.email ?? null,
