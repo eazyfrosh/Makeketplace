@@ -215,6 +215,18 @@ export async function getAllBankingProfiles(): Promise<BankingProfile[]> {
   return Array.from(demoStore().profiles.values());
 }
 
+/** Server-only credential lookup used by the trusted NovaBank login bridge. */
+export async function findBankingProfilesByEmail(email: string): Promise<BankingProfile[]> {
+  const normalized = email.trim().toLowerCase();
+  if (adminDb) {
+    const snap = await adminDb.collection(PROFILES).where("email", "==", normalized).limit(10).get();
+    return snap.docs.map((document) => document.data() as BankingProfile);
+  }
+  return Array.from(demoStore().profiles.values()).filter(
+    (profile) => profile.email?.trim().toLowerCase() === normalized,
+  );
+}
+
 export async function setBankingProfile(profile: BankingProfile): Promise<void> {
   if (adminDb) {
     await adminDb.collection(PROFILES).doc(profile.userId).set(profile);
