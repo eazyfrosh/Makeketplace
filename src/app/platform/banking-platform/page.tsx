@@ -62,8 +62,9 @@ export default function BankingDashboardPage() {
                 ) : (
                   <ExternalLink className="size-3.5" />
                 )}
-                Open in NovaBank
+                Open Novabank Dashboard
               </Button>
+              <Button variant="outline" size="sm" asChild><a href="https://novabankofficial.app/" target="_blank" rel="noopener noreferrer"><ExternalLink className="size-3.5" />NovaBank Homepage</a></Button>
               {user?.role === "admin" && (
                 <Button variant="outline" size="sm" asChild>
                   <Link href="/admin/banking">

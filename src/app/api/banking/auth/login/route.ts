@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { verifyCaller } from "@/lib/licensing/verify-auth";
-import { verifySecret } from "@/lib/banking/crypto";
+import { verifyBankingLogin } from "@/lib/banking/verify-login";
 import { signBankingSession } from "@/lib/banking/session";
 import { checkAndRecordPinAttempt, getBankingProfile, resetPinAttempts } from "@/lib/banking/store";
 
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as LoginBody | null;
   const email = body?.email?.trim().toLowerCase();
   const password = body?.password;
-  if (!email || !password) {
+  if (!email || typeof password !== "string" || !password || password.length > 4096) {
     return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
   }
 
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   if (!profile?.passwordHash || !profile.email) {
     return NextResponse.json({ error: "No banking account found. Sign up first." }, { status: 404 });
   }
-  if (profile.email !== email || !verifySecret(password, profile.passwordHash)) {
+  if (profile.email !== email || caller.email.toLowerCase() !== email || !await verifyBankingLogin({ uid: caller.uid, email, password, passwordHash: profile.passwordHash })) {
     return NextResponse.json(
       { error: `Incorrect email or password. ${attempt.remaining} attempts remaining.` },
       { status: 401 },

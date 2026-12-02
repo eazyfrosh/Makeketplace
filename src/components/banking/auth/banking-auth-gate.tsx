@@ -3,7 +3,8 @@
 import * as React from "react";
 import type { ReactNode } from "react";
 
-import { getAuthStatus } from "@/lib/banking/client";
+import { clearBankingSessionToken, getAuthStatus } from "@/lib/banking/client";
+import { Button } from "@/components/ui/button";
 import { SignInForm } from "@/components/banking/auth/sign-in-form";
 import { SignUpForm } from "@/components/banking/auth/sign-up-form";
 
@@ -48,7 +49,7 @@ export function BankingAuthGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (state === "authed") return <>{children}</>;
+  if (state === "authed") return <><div className="mx-auto flex max-w-6xl justify-end px-4 pt-5 sm:px-6"><Button variant="outline" size="sm" onClick={() => { clearBankingSessionToken(); setState("sign-in"); }}>Log out of Banking</Button></div>{children}</>;
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-4 py-16">

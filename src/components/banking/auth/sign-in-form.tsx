@@ -9,9 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { useAuth } from "@/context/auth-context";
 
 export function SignInForm({ onSuccess, onSwitchToSignUp }: { onSuccess: () => void; onSwitchToSignUp: () => void }) {
-  const [email, setEmail] = React.useState("");
+  const { user } = useAuth();
+  const email = user?.email ?? "";
   const [password, setPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
@@ -40,7 +42,7 @@ export function SignInForm({ onSuccess, onSwitchToSignUp }: { onSuccess: () => v
         </span>
         <div>
           <h2 className="font-semibold">Sign in to Banking</h2>
-          <p className="text-muted-foreground mt-1 text-sm">Use the email and password you set up for this platform.</p>
+          <p className="text-muted-foreground mt-1 text-sm">Use your EazyTool password or the banking password you created.</p>
         </div>
         <form onSubmit={handleSubmit} className="flex w-full flex-col gap-3">
           <div className="text-left">
@@ -49,7 +51,7 @@ export function SignInForm({ onSuccess, onSwitchToSignUp }: { onSuccess: () => v
               id="banking-signin-email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              readOnly
               autoComplete="email"
               placeholder="you@example.com"
             />
