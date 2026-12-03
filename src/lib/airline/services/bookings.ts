@@ -4,6 +4,7 @@ import { getAll, getOne, remove, upsert } from "@/lib/airline/services/store";
 import { generateVerificationToken } from "@/lib/airline/utils";
 import { getAuthHeaders } from "@/lib/licensing/client-auth";
 import type { Booking, BookingStatusSummary } from "@/lib/airline/types";
+import type { ItinerarySchedule } from "@/lib/airline/schedule";
 
 const COLLECTION = "bookings";
 const LOOKUP_COLLECTION = "bookingLookup";
@@ -136,6 +137,12 @@ export async function getAllBookings(): Promise<Booking[]> {
 
 export async function updateBooking(booking: Booking): Promise<void> {
   await saveBooking(booking, true);
+}
+
+export async function updateItinerarySchedule(id: string, schedule: ItinerarySchedule): Promise<Booking> {
+  const result = await api<{ booking: Booking }>(`/api/airline/bookings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ schedule }) });
+  await cacheBooking(result.booking);
+  return result.booking;
 }
 
 export async function deleteBooking(id: string): Promise<void> {

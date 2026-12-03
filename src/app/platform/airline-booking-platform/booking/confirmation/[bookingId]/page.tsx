@@ -13,6 +13,7 @@ import { QRCodeImage } from "@/components/airline/booking/qr-code";
 import { DownloadPdfButton } from "@/components/airline/booking/download-pdf-button";
 import { CopyBookingReferenceButton } from "@/components/airline/booking/copy-booking-reference-button";
 import { PrintableItinerary } from "@/components/airline/booking/printable-itinerary";
+import { ScheduleEditor } from "@/components/airline/booking/schedule-editor";
 import { getBooking } from "@/lib/airline/services/bookings";
 import { extrasLineItems } from "@/lib/airline/data/extras-pricing";
 import { getVerificationUrl } from "@/lib/airline/verification-url";
@@ -61,6 +62,7 @@ export default function ConfirmationPage() {
         </p>
       </div>
 
+      <ScheduleEditor booking={booking} onSaved={setBooking} />
       <Card className="mb-6">
         <CardContent className="flex flex-col items-center gap-5 p-6 sm:flex-row sm:justify-between">
           <div>

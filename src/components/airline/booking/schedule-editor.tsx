@@ -1,0 +1,57 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/airline/ui/button";
+import { updateItinerarySchedule } from "@/lib/airline/services/bookings";
+import type { Booking } from "@/lib/airline/types";
+
+function localValue(iso: string) {
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved: (booking: Booking) => void }) {
+  const [editing, setEditing] = useState(false);
+  const initial = () => booking.flights.map((flight) => flight.segments.map((segment) => ({ departureTime: localValue(segment.departureTime), arrivalTime: localValue(segment.arrivalTime) })));
+  const [schedule, setSchedule] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const values = schedule.map((flight) => flight.map((segment) => ({ departureTime: new Date(segment.departureTime).toISOString(), arrivalTime: new Date(segment.arrivalTime).toISOString() })));
+      const updated = await updateItinerarySchedule(booking.id, values);
+      onSaved(updated);
+      setEditing(false);
+      toast.success("Itinerary dates and times saved.");
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not save the dates and times."); }
+    finally { setSaving(false); }
+  }
+
+  return <section className="mb-6 rounded-2xl border border-black/10 p-5 dark:border-white/10" aria-label="Edit itinerary dates and times">
+    <h2 className="font-semibold">Itinerary dates and times</h2>
+    <p className="mt-1 text-sm text-foreground/65">Update departure and arrival details here before downloading or emailing your itinerary.</p>
+    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setError(""); setEditing(true); }}>Edit dates and times</Button> :
+      <form onSubmit={save} className="mt-4 space-y-5">
+        <p className="text-sm text-foreground/65">Times are shown in your device&apos;s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Choose the correct arrival date for overnight flights.</p>
+        {booking.flights.map((flight, flightIndex) => flight.segments.map((segment, segmentIndex) => <fieldset key={`${flightIndex}-${segmentIndex}`} disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
+          <legend className="px-1 text-sm font-semibold">Flight {flightIndex + 1}, leg {segmentIndex + 1}: {segment.originCode} → {segment.destinationCode}</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {(["departureTime", "arrivalTime"] as const).map((field) => <label className="min-w-0 text-sm" key={field}>
+              <span className="mb-2 block">{field === "departureTime" ? "Departure date and time" : "Arrival date and time"}</span>
+              <input required type="datetime-local" className="min-h-11 w-full min-w-0 rounded-lg border border-black/20 bg-transparent px-3 dark:border-white/20" value={schedule[flightIndex][segmentIndex][field]} onChange={(event) => setSchedule((current) => current.map((items, index) => index !== flightIndex ? items : items.map((item, leg) => leg !== segmentIndex ? item : { ...item, [field]: event.target.value })))} />
+            </label>)}
+          </div>
+        </fieldset>))}
+        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <div className="flex flex-wrap gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save dates and times"}</Button><Button type="button" variant="outline" disabled={saving} onClick={() => setEditing(false)}>Cancel</Button></div>
+      </form>}
+  </section>;
+}
