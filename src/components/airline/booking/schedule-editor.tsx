@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/airline/ui/button";
 import { updateItinerarySchedule } from "@/lib/airline/services/bookings";
 import type { Booking } from "@/lib/airline/types";
+import { computeExtrasTotal } from "@/lib/airline/data/extras-pricing";
+import { formatCurrency } from "@/lib/airline/utils";
 
 function localValue(iso: string) {
   const date = new Date(iso);
@@ -17,6 +19,7 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
   const [editing, setEditing] = useState(false);
   const initial = () => booking.flights.map((flight) => flight.segments.map((segment) => ({ departureTime: localValue(segment.departureTime), arrivalTime: localValue(segment.arrivalTime) })));
   const [schedule, setSchedule] = useState(initial);
+  const [amount, setAmount] = useState(String(booking.ticketPrice));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -27,20 +30,28 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
     setError("");
     try {
       const values = schedule.map((flight) => flight.map((segment) => ({ departureTime: new Date(segment.departureTime).toISOString(), arrivalTime: new Date(segment.arrivalTime).toISOString() })));
-      const updated = await updateItinerarySchedule(booking.id, values);
+      if (!amount.trim()) throw new Error("Enter the ticket amount.");
+      const updated = await updateItinerarySchedule(booking.id, values, Number(amount));
       onSaved(updated);
       setEditing(false);
-      toast.success("Itinerary dates and times saved.");
+      toast.success("Itinerary dates, times and amount saved.");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not save the dates and times."); }
     finally { setSaving(false); }
   }
 
-  return <section className="mb-6 rounded-2xl border border-black/10 p-5 dark:border-white/10" aria-label="Edit itinerary dates and times">
-    <h2 className="font-semibold">Itinerary dates and times</h2>
-    <p className="mt-1 text-sm text-foreground/65">Update departure and arrival details here before downloading or emailing your itinerary.</p>
-    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setError(""); setEditing(true); }}>Edit dates and times</Button> :
+  return <section className="mb-6 rounded-2xl border border-black/10 p-5 dark:border-white/10" aria-label="Edit itinerary dates, times and amount">
+    <h2 className="font-semibold">Itinerary dates, times and amount</h2>
+    <p className="mt-1 text-sm text-foreground/65">Update departure, arrival and ticket amount before downloading or emailing your itinerary.</p>
+    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setAmount(String(booking.ticketPrice)); setError(""); setEditing(true); }}>Edit dates, times and amount</Button> :
       <form onSubmit={save} className="mt-4 space-y-5">
         <p className="text-sm text-foreground/65">Times are shown in your device&apos;s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Choose the correct arrival date for overnight flights.</p>
+        <fieldset disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
+          <legend className="px-1 text-sm font-semibold">Amount</legend>
+          <label className="block text-sm" htmlFor={`ticket-amount-${booking.id}`}>Ticket amount ({booking.currency})</label>
+          <input id={`ticket-amount-${booking.id}`} type="number" min="0" max="100000000" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-2 min-h-11 w-full min-w-0 rounded-lg border border-black/20 bg-transparent px-3 dark:border-white/20" />
+          <p className="mt-2 text-sm text-foreground/65">Ticket amount covers all passengers. Selected extras: {formatCurrency(computeExtrasTotal(booking.extras), booking.currency)}.</p>
+          <p className="mt-2 text-sm font-semibold">Total: {Number.isFinite(Number(amount)) && amount.trim() ? formatCurrency((Math.round(Number(amount) * 100) + Math.round(computeExtrasTotal(booking.extras) * 100)) / 100, booking.currency) : "Enter an amount"}</p>
+        </fieldset>
         {booking.flights.map((flight, flightIndex) => flight.segments.map((segment, segmentIndex) => <fieldset key={`${flightIndex}-${segmentIndex}`} disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
           <legend className="px-1 text-sm font-semibold">Flight {flightIndex + 1}, leg {segmentIndex + 1}: {segment.originCode} → {segment.destinationCode}</legend>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -51,7 +62,7 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
           </div>
         </fieldset>))}
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex flex-wrap gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save dates and times"}</Button><Button type="button" variant="outline" disabled={saving} onClick={() => setEditing(false)}>Cancel</Button></div>
+        <div className="flex flex-wrap gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button><Button type="button" variant="outline" disabled={saving} onClick={() => setEditing(false)}>Cancel</Button></div>
       </form>}
   </section>;
 }

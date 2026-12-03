@@ -1,4 +1,13 @@
 import type { Booking } from "@/lib/airline/types";
+import { computeExtrasTotal } from "@/lib/airline/data/extras-pricing";
+
+export function applyItineraryAmount(booking: Booking, ticketPrice: unknown): Booking {
+  if (typeof ticketPrice !== "number" || !Number.isFinite(ticketPrice) || ticketPrice < 0 || ticketPrice > 100000000 || Math.abs(ticketPrice * 100 - Math.round(ticketPrice * 100)) > 0.00001) {
+    throw new Error("Enter a ticket amount from 0 to 100,000,000 with up to two decimal places.");
+  }
+  const ticketMinor = Math.round(ticketPrice * 100);
+  return { ...booking, ticketPrice: ticketMinor / 100, totalPrice: (ticketMinor + Math.round(computeExtrasTotal(booking.extras) * 100)) / 100 };
+}
 
 export type ItinerarySchedule = { departureTime: string; arrivalTime: string }[][];
 

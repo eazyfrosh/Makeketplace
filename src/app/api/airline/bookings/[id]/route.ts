@@ -9,7 +9,7 @@ import {
   saveOwnedBooking,
 } from "@/lib/airline/server-bookings";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
-import { applyItinerarySchedule } from "@/lib/airline/schedule";
+import { applyItinerarySchedule, applyItineraryAmount } from "@/lib/airline/schedule";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -22,7 +22,10 @@ export async function PATCH(request: Request, { params }: Context) {
     const booking = await getOwnedBooking(id, caller.uid);
     if (!booking) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
     let updated;
-    try { updated = applyItinerarySchedule(booking, body?.schedule); }
+    try {
+      updated = applyItinerarySchedule(booking, body?.schedule);
+      if (body?.ticketPrice !== undefined) updated = applyItineraryAmount(updated, body.ticketPrice);
+    }
     catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid dates and times." }, { status: 400 }); }
     return NextResponse.json({ booking: await saveOwnedBooking(updated, caller.uid) });
   } catch (error) { return responseForError(error); }
