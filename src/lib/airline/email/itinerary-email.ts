@@ -1,4 +1,5 @@
 import { extrasLineItems } from "@/lib/airline/data/extras-pricing";
+import { itineraryRouteLabel } from "@/lib/airline/route-label";
 import { findAirline } from "@/lib/airline/data/airlines";
 import { cabinLabel, formatCurrency, formatDateLong, formatTime } from "@/lib/airline/utils";
 import type { Booking } from "@/lib/airline/types";
@@ -81,7 +82,7 @@ export function renderItineraryEmail(booking: Booking, origin: string) {
         <tr><td style="padding:8px 18px 18px">
           <table role="presentation" width="100%"><tr>
             <td width="38%"><div style="font-size:24px;font-weight:800;color:#0f172a">${escapeHtml(first.originCode)}</div><div style="font-size:13px;font-weight:700;color:#0758b7">${escapeHtml(formatTime(first.departureTime))}</div><div style="font-size:11px;color:#64748b">${escapeHtml(formatDateLong(first.departureTime))}</div></td>
-            <td width="24%" align="center" style="font-size:12px;color:#64748b">✈<div style="margin-top:5px;border-top:1px dashed #93c5fd"></div><div style="margin-top:5px">${flight.stops === 0 ? "Non-stop" : `${flight.stops} stop${flight.stops === 1 ? "" : "s"}`}</div></td>
+            <td width="24%" align="center" style="font-size:12px;color:#64748b">✈<div style="margin-top:5px;border-top:1px dashed #93c5fd"></div><div style="margin-top:5px">${escapeHtml(itineraryRouteLabel(flight))}</div></td>
             <td width="38%" align="right"><div style="font-size:24px;font-weight:800;color:#0f172a">${escapeHtml(last.destinationCode)}</div><div style="font-size:13px;font-weight:700;color:#0758b7">${escapeHtml(formatTime(last.arrivalTime))}</div><div style="font-size:11px;color:#64748b">${escapeHtml(formatDateLong(last.arrivalTime))}</div></td>
           </tr></table>
         </td></tr>

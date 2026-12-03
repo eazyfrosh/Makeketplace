@@ -1,4 +1,5 @@
 import { QRCodeImage } from "./qr-code";
+import { itineraryRouteLabel } from "@/lib/airline/route-label";
 import { getVerificationUrl } from "@/lib/airline/verification-url";
 import { AirlineLogo } from "@/components/airline/ui/airline-logo";
 import { extrasLineItems } from "@/lib/airline/data/extras-pricing";
@@ -96,7 +97,7 @@ export function PrintableItinerary({ booking }: { booking: Booking }) {
                         <p className="text-[10px] text-neutral-400">{formatDuration(flight.totalDurationMinutes)}</p>
                         <div className="my-1.5 border-t border-dashed border-neutral-300" />
                         <p className="text-[10px] text-neutral-400">
-                          {flight.stops === 0 ? "Non-stop" : `${flight.stops} stop${flight.stops > 1 ? "s" : ""}`}
+                          {itineraryRouteLabel(flight)}
                         </p>
                       </div>
                       <div className="text-right">

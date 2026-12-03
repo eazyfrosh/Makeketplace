@@ -43,6 +43,8 @@ export interface FlightSegment {
 }
 
 export interface Flight {
+  /** Optional wording for the sample itinerary's route summary. */
+  itineraryRouteLabel?: "Non-stop" | "1 stop" | "Layover";
   id: string;
   segments: FlightSegment[];
   stops: number;

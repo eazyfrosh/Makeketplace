@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { itineraryRouteLabel } from "@/lib/airline/route-label";
 import QRCode from "qrcode";
 import { getVerificationUrl } from "@/lib/airline/verification-url";
 import { bookingStatusLabel } from "@/lib/airline/data/booking-status";
@@ -281,7 +282,7 @@ export async function downloadItineraryPdf(booking: Booking, filename: string) {
     pdf.setLineDashPattern([1.2, 1.2], 0);
     pdf.line(MARGIN_X + 31, routeY, PAGE_WIDTH - MARGIN_X - 31, routeY);
     pdf.setLineDashPattern([], 0);
-    const stops = flight.stops === 0 ? "Non-stop" : `${flight.stops} stop${flight.stops > 1 ? "s" : ""}`;
+    const stops = itineraryRouteLabel(flight);
     pdf.text(stops, centerX, routeY + 5.5, { align: "center" });
     y += cardHeight + 4;
   }
@@ -521,7 +522,7 @@ export async function downloadBoardingPassPdf(booking: Booking, legIndex: number
   pdf.setLineDashPattern([1.4, 1.2], 0);
   pdf.line(left + 27, routeY - 8, right - 27, routeY - 8);
   pdf.setLineDashPattern([], 0);
-  pdf.text(flight.stops === 0 ? "Non-stop" : `${flight.stops} stop${flight.stops > 1 ? "s" : ""}`, center, routeY + 3, { align: "center" });
+  pdf.text(itineraryRouteLabel(flight), center, routeY + 3, { align: "center" });
 
   const infoY = cardY + 92;
   const info = [

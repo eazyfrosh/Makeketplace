@@ -20,6 +20,7 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
   const initial = () => booking.flights.map((flight) => flight.segments.map((segment) => ({ departureTime: localValue(segment.departureTime), arrivalTime: localValue(segment.arrivalTime) })));
   const [schedule, setSchedule] = useState(initial);
   const [amount, setAmount] = useState(String(booking.ticketPrice));
+  const [routeLabels, setRouteLabels] = useState<string[]>(booking.flights.map((flight) => flight.itineraryRouteLabel ?? ""));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -31,10 +32,10 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
     try {
       const values = schedule.map((flight) => flight.map((segment) => ({ departureTime: new Date(segment.departureTime).toISOString(), arrivalTime: new Date(segment.arrivalTime).toISOString() })));
       if (!amount.trim()) throw new Error("Enter the ticket amount.");
-      const updated = await updateItinerarySchedule(booking.id, values, Number(amount));
+      const updated = await updateItinerarySchedule(booking.id, values, Number(amount), routeLabels);
       onSaved(updated);
       setEditing(false);
-      toast.success("Itinerary dates, times and amount saved.");
+      toast.success("Itinerary changes saved.");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not save the dates and times."); }
     finally { setSaving(false); }
   }
@@ -42,7 +43,7 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
   return <section className="mb-6 rounded-2xl border border-black/10 p-5 dark:border-white/10" aria-label="Edit itinerary dates, times and amount">
     <h2 className="font-semibold">Itinerary dates, times and amount</h2>
     <p className="mt-1 text-sm text-foreground/65">Update departure, arrival and ticket amount before downloading or emailing your itinerary.</p>
-    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setAmount(String(booking.ticketPrice)); setError(""); setEditing(true); }}>Edit dates, times and amount</Button> :
+    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setAmount(String(booking.ticketPrice)); setRouteLabels(booking.flights.map((flight) => flight.itineraryRouteLabel ?? "")); setError(""); setEditing(true); }}>Edit dates, times and amount</Button> :
       <form onSubmit={save} className="mt-4 space-y-5">
         <p className="text-sm text-foreground/65">Times are shown in your device&apos;s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Choose the correct arrival date for overnight flights.</p>
         <fieldset disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
@@ -51,6 +52,11 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
           <input id={`ticket-amount-${booking.id}`} type="number" min="0" max="100000000" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} className="mt-2 min-h-11 w-full min-w-0 rounded-lg border border-black/20 bg-transparent px-3 dark:border-white/20" />
           <p className="mt-2 text-sm text-foreground/65">Ticket amount covers all passengers. Selected extras: {formatCurrency(computeExtrasTotal(booking.extras), booking.currency)}.</p>
           <p className="mt-2 text-sm font-semibold">Total: {Number.isFinite(Number(amount)) && amount.trim() ? formatCurrency((Math.round(Number(amount) * 100) + Math.round(computeExtrasTotal(booking.extras) * 100)) / 100, booking.currency) : "Enter an amount"}</p>
+        </fieldset>
+        <fieldset disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
+          <legend className="px-1 text-sm font-semibold">Route wording</legend>
+          <p className="mb-3 text-sm text-foreground/65">Choose the wording shown on your PDF itinerary and preview for each flight.</p>
+          <div className="grid gap-3 sm:grid-cols-2">{booking.flights.map((flight, index) => <label key={flight.id || index} className="min-w-0 text-sm"><span className="mb-2 block">Flight {index + 1}: {flight.segments[0].originCode} → {flight.segments[flight.segments.length - 1].destinationCode}</span><select className="min-h-11 w-full rounded-lg border border-black/20 bg-white px-3 dark:border-white/20 dark:bg-slate-900" value={routeLabels[index]} onChange={(event) => setRouteLabels((labels) => labels.map((label, position) => position === index ? event.target.value : label))}><option value="">Automatic (from flight details)</option><option value="Non-stop">Non-stop</option><option value="1 stop">1 stop</option><option value="Layover">Layover</option></select></label>)}</div>
         </fieldset>
         {booking.flights.map((flight, flightIndex) => flight.segments.map((segment, segmentIndex) => <fieldset key={`${flightIndex}-${segmentIndex}`} disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
           <legend className="px-1 text-sm font-semibold">Flight {flightIndex + 1}, leg {segmentIndex + 1}: {segment.originCode} → {segment.destinationCode}</legend>

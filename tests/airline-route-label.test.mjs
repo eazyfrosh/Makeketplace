@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import test from "node:test";
+import ts from "typescript";
+const exports = {};
+runInNewContext(ts.transpileModule(readFileSync(new URL("../src/lib/airline/route-label.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports });
+test("route labels persist independently per flight and automatic mode restores stop-derived text", () => {
+  const original = { userId: "owner", flights: [{ stops: 0 }, { stops: 2 }] };
+  const updated = exports.applyItineraryRouteLabels(original, ["Layover", "1 stop"]);
+  assert.equal(exports.itineraryRouteLabel(updated.flights[0]), "Layover");
+  assert.equal(exports.itineraryRouteLabel(updated.flights[1]), "1 stop");
+  assert.equal(updated.flights[0].stops, 0);
+  assert.equal(updated.userId, original.userId);
+  assert.equal(original.flights[0].itineraryRouteLabel, undefined);
+  const reset = exports.applyItineraryRouteLabels(updated, ["", ""]);
+  assert.equal(exports.itineraryRouteLabel(reset.flights[0]), "Non-stop");
+  assert.equal(exports.itineraryRouteLabel(reset.flights[1]), "2 stops");
+  assert.throws(() => exports.applyItineraryRouteLabels(original, ["<script>", ""]));
+  assert.throws(() => exports.applyItineraryRouteLabels(original, []));
+});

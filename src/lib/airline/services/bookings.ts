@@ -139,8 +139,8 @@ export async function updateBooking(booking: Booking): Promise<void> {
   await saveBooking(booking, true);
 }
 
-export async function updateItinerarySchedule(id: string, schedule: ItinerarySchedule, ticketPrice?: number): Promise<Booking> {
-  const result = await api<{ booking: Booking }>(`/api/airline/bookings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ schedule, ticketPrice }) });
+export async function updateItinerarySchedule(id: string, schedule: ItinerarySchedule, ticketPrice?: number, routeLabels?: string[]): Promise<Booking> {
+  const result = await api<{ booking: Booking }>(`/api/airline/bookings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ schedule, ticketPrice, routeLabels }) });
   await cacheBooking(result.booking);
   return result.booking;
 }
