@@ -7,6 +7,7 @@
 import { adminDb, isAdminDbConfigured } from "@/lib/licensing/admin-db";
 import type { Account, BankCard, BankingProfile, Transaction } from "@/lib/banking/types";
 import { getBankingIdentity } from "@/lib/banking/identity";
+import { applyTransactionEdits, transactionBalanceDelta, TransactionEditError, type TransactionEdits } from "@/lib/banking/transaction-edit";
 
 export const isBankingBackendDurable = isAdminDbConfigured;
 
@@ -189,6 +190,46 @@ export async function updateTransaction(tx: Transaction): Promise<void> {
     return;
   }
   demoStore().transactions.set(tx.id, tx);
+}
+
+/** Re-read the ledger and commit its balance delta atomically, including repeated/concurrent edits. */
+export async function editTransactionForUser(userId: string, transactionId: string, edits: TransactionEdits): Promise<Transaction> {
+  const prepare = (tx: Transaction | undefined) => {
+    if (!tx || tx.userId !== userId) throw new TransactionEditError("Transaction not found.", 404);
+    const updated = applyTransactionEdits(tx, edits);
+    return { updated, delta: transactionBalanceDelta(tx, updated) };
+  };
+  const balanceAfter = (account: Account | undefined, accountId: string, delta: number) => {
+    if (!account || account.userId !== userId || account.id !== accountId) throw new TransactionEditError("Account not found.", 404);
+    const minor = Math.round(account.balance * 100) + delta;
+    if (!Number.isSafeInteger(minor) || minor < 0) throw new TransactionEditError("This change would take the account balance negative or exceed its limit.");
+    return minor / 100;
+  };
+  if (adminDb) {
+    const db = adminDb;
+    return db.runTransaction(async write => {
+      const txRef = db.collection(TRANSACTIONS).doc(transactionId);
+      const snapshot = await write.get(txRef);
+      const { updated, delta } = prepare(snapshot.exists ? snapshot.data() as Transaction : undefined);
+      if (delta) {
+        const accountRef = db.collection(ACCOUNTS).doc(updated.accountId);
+        const account = await write.get(accountRef);
+        const balance = balanceAfter(account.exists ? account.data() as Account : undefined, updated.accountId, delta);
+        write.update(accountRef, { balance });
+      }
+      write.set(txRef, stripUndefined(updated));
+      return updated;
+    });
+  }
+  const store = demoStore();
+  const { updated, delta } = prepare(store.transactions.get(transactionId));
+  if (delta) {
+    const account = store.accounts.get(updated.accountId);
+    const balance = balanceAfter(account, updated.accountId, delta);
+    store.accounts.set(updated.accountId, { ...account!, balance });
+  }
+  store.transactions.set(transactionId, updated);
+  return updated;
 }
 
 export async function getBankingProfile(userId: string): Promise<BankingProfile | null> {

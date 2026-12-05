@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import test from "node:test";
+import ts from "typescript";
+
+function load(path, dependencies = {}) {
+  const exports = {};
+  runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
+    exports, Date, global: {}, console: { error() {} },
+    require(name) { if (name in dependencies) return dependencies[name]; throw new Error(name); },
+  });
+  return exports;
+}
+const edit = load("../src/lib/banking/transaction-edit.ts");
+const original = { id: "tx-demo", userId: "owner", accountId: "second-account", type: "transfer_international", direction: "debit", amount: 100, currency: "USD", status: "pending", reference: "DEMO-REF", description: "Demo shipment", fee: 5, createdAt: "2026-12-06T09:30:12.456Z" };
+const account = { id: "second-account", userId: "owner", balance: 895, currency: "USD" };
+function storeFor(adminDb = null) {
+  return load("../src/lib/banking/store.ts", {
+    "@/lib/licensing/admin-db": { adminDb, isAdminDbConfigured: Boolean(adminDb) },
+    "@/lib/banking/identity": {}, "@/lib/banking/transaction-edit": edit,
+  });
+}
+async function fixture() {
+  const store = storeFor();
+  await store.createTransaction({ ...original });
+  await store.createAccount({ ...account });
+  await store.createAccount({ id: "primary-account", userId: "owner", balance: 400 });
+  return store;
+}
+
+test("valid date/time and zero fee are accepted; malformed, negative, nonfinite and fractional fees are rejected", () => {
+  const saved = edit.parseTransactionEdits({ createdAt: "2026-12-10T15:45:00.000Z", fee: 0, userId: "attacker", accountId: "other" });
+  assert.equal(saved.fee, 0);
+  assert.equal(saved.userId, undefined);
+  assert.equal(saved.accountId, undefined);
+  for (const fee of [-1, null, "5", NaN, Infinity, 1.001, 1e20]) assert.throws(() => edit.parseTransactionEdits({ fee }));
+  for (const date of ["", "invalid", "2026-02-31T12:00:00.000Z", "2026-12-06", null, 42]) assert.throws(() => edit.parseTransactionEdits({ createdAt: date }));
+  for (const amount of [0, -1, "20", Infinity, NaN]) assert.throws(() => edit.parseTransactionEdits({ amount }));
+});
+
+test("local date/time round trips across timezones and invalid calendar dates are rejected", () => {
+  const previous = process.env.TZ;
+  try {
+    for (const zone of ["Africa/Lagos", "America/New_York", "UTC"]) {
+      process.env.TZ = zone;
+      const fields = edit.transactionDateFields("2026-12-06T23:30:12.000Z");
+      assert.equal(edit.transactionTimestamp(fields.date, fields.time), "2026-12-06T23:30:12.000Z");
+    }
+    process.env.TZ = "America/New_York";
+    assert.throws(() => edit.transactionTimestamp("2026-03-08", "02:30")); // daylight-saving gap
+    assert.throws(() => edit.transactionTimestamp("2026-02-31", "12:00"));
+    assert.throws(() => edit.transactionTimestamp("2026-12-06", "25:00"));
+    assert.throws(() => edit.transactionTimestamp("", ""));
+  } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
+});
+
+test("date-only edits preserve the balance, amount, fee and exact original instant when omitted", async () => {
+  const store = await fixture();
+  const next = await store.editTransactionForUser("owner", original.id, edit.parseTransactionEdits({ createdAt: "2026-12-11T14:30:00.000Z" }));
+  assert.equal(next.createdAt, "2026-12-11T14:30:00.000Z");
+  assert.equal(next.amount, 100);
+  assert.equal(next.fee, 5);
+  assert.equal((await store.getAccountById(account.id)).balance, 895);
+  const untouched = edit.applyTransactionEdits(original, { description: "New description" });
+  assert.equal(untouched.createdAt, original.createdAt);
+});
+
+test("fee deltas apply exactly once to the transaction's account and zero refunds the former fee", async () => {
+  const store = await fixture();
+  await store.editTransactionForUser("owner", original.id, { fee: 8.25 });
+  await store.editTransactionForUser("owner", original.id, { fee: 8.25 });
+  assert.equal((await store.getAccountById(account.id)).balance, 891.75);
+  assert.equal((await store.getAccountById("primary-account")).balance, 400);
+  await store.editTransactionForUser("owner", original.id, { fee: 0 });
+  assert.equal((await store.getAccountById(account.id)).balance, 900);
+});
+
+test("combined direction, amount and fee changes reconcile without double charging", async () => {
+  const store = await fixture();
+  await store.editTransactionForUser("owner", original.id, { amount: 200, direction: "credit", fee: 10 });
+  assert.equal((await store.getAccountById(account.id)).balance, 1190);
+  const saved = await store.getTransactionById(original.id);
+  assert.equal(saved.fee, 10);
+  assert.equal(saved.direction, "credit");
+});
+
+test("wrong owner and negative-balance edits cannot change either record", async () => {
+  const store = await fixture();
+  await assert.rejects(store.editTransactionForUser("other-owner", original.id, { fee: 0 }), error => error.status === 404);
+  await assert.rejects(store.editTransactionForUser("owner", original.id, { fee: 1000 }), error => error.status === 400);
+  assert.equal((await store.getAccountById(account.id)).balance, 895);
+  assert.equal((await store.getTransactionById(original.id)).fee, 5);
+});
+
+test("Firestore saves ledger and balance atomically and reconciles concurrent/repeated edits from the latest record", async () => {
+  const records = new Map([[`bankingTransactions/${original.id}`, { ...original }], [`bankingAccounts/${account.id}`, { ...account }]]);
+  let tail = Promise.resolve();
+  const db = { collection: name => ({ doc: id => `${name}/${id}` }), runTransaction(fn) {
+    const job = tail.then(async () => {
+      const changes = new Map();
+      const result = await fn({ get: async ref => ({ exists: records.has(ref), data: () => structuredClone(records.get(ref)) }), update: (ref, value) => changes.set(ref, { ...records.get(ref), ...value }), set: (ref, value) => changes.set(ref, value) });
+      for (const [key, value] of changes) records.set(key, structuredClone(value));
+      return result;
+    });
+    tail = job.catch(() => {});
+    return job;
+  } };
+  const store = storeFor(db);
+  await Promise.all([store.editTransactionForUser("owner", original.id, { fee: 8 }), store.editTransactionForUser("owner", original.id, { fee: 11 }), store.editTransactionForUser("owner", original.id, { fee: 11 })]);
+  assert.equal(records.get(`bankingAccounts/${account.id}`).balance, 889);
+  assert.equal(records.get(`bankingTransactions/${original.id}`).fee, 11);
+  await assert.rejects(store.editTransactionForUser("owner", original.id, { amount: 5000 }));
+  assert.equal(records.get(`bankingAccounts/${account.id}`).balance, 889);
+  assert.equal(records.get(`bankingTransactions/${original.id}`).amount, 100);
+});
+
+test("admin and self-service routes enforce authentication and ownership before saving date/time/fee", async () => {
+  const store = await fixture();
+  let admin = null;
+  let caller = null;
+  let session = false;
+  const deps = {
+    "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
+    "@/lib/licensing/verify-auth": { verifyAdminCaller: async () => admin },
+    "@/lib/banking/verify-auth": { verifyCaller: async () => caller },
+    "@/lib/banking/session": { verifyBankingSession: async () => session },
+    "@/lib/banking/store": store, "@/lib/banking/transaction-edit": edit,
+  };
+  const adminRoute = load("../src/app/api/banking/admin/users/[uid]/transactions/[txId]/route.ts", deps);
+  const ownRoute = load("../src/app/api/banking/transactions/[txId]/route.ts", deps);
+  const request = body => new Request("https://example.test/transactions/demo", { method: "PATCH", body: JSON.stringify(body) });
+  const params = { params: Promise.resolve({ uid: "owner", txId: original.id }) };
+  assert.equal((await adminRoute.PATCH(request({ fee: 9 }), params)).status, 403);
+  assert.equal((await ownRoute.PATCH(request({ fee: 9 }), params)).status, 401);
+  admin = { uid: "admin" };
+  assert.equal((await adminRoute.PATCH(request({ fee: -1 }), params)).status, 400);
+  const response = await adminRoute.PATCH(request({ fee: 9, createdAt: "2026-12-11T13:25:00.000Z" }), params);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).transaction.createdAt, "2026-12-11T13:25:00.000Z");
+  caller = { uid: "other-owner" };
+  assert.equal((await ownRoute.PATCH(request({ fee: 0 }), params)).status, 401);
+  session = true;
+  assert.equal((await ownRoute.PATCH(request({ fee: 0, userId: "owner" }), params)).status, 404);
+  caller = { uid: "owner" };
+  assert.equal((await ownRoute.PATCH(request({ fee: 0 }), params)).status, 200);
+});

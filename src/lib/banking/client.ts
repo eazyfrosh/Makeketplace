@@ -2,6 +2,7 @@
 
 import { getAuthHeaders } from "@/lib/licensing/client-auth";
 import type { Account, AccountStatus, BankCard, Transaction } from "@/lib/banking/types";
+import type { TransactionEdits } from "@/lib/banking/transaction-edit";
 
 const BANKING_SESSION_KEY = "nexova_banking_session";
 
@@ -110,14 +111,7 @@ export function adjustOwnBalance(input: {
 
 export function editOwnTransaction(
   txId: string,
-  updates: {
-    description?: string;
-    counterparty?: string;
-    reference?: string;
-    status?: Transaction["status"];
-    amount?: number;
-    direction?: "credit" | "debit";
-  },
+  updates: TransactionEdits,
 ): Promise<{ transaction: Transaction }> {
   return api(`/api/banking/transactions/${txId}`, { method: "PATCH", body: JSON.stringify(updates) });
 }

@@ -11,23 +11,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { Transaction, TransactionStatus } from "@/lib/banking/types";
+import { parseTransactionEdits, transactionDateFields, transactionTimestamp, type TransactionEdits } from "@/lib/banking/transaction-edit";
 
 const statuses: TransactionStatus[] = ["pending", "completed", "failed", "cancelled"];
-
-interface EditableFields {
-  description: string;
-  counterparty: string;
-  reference: string;
-  status: TransactionStatus;
-  amount: number;
-  direction: "credit" | "debit";
-}
 
 export function EditTransactionDialog({
   transaction,
@@ -36,7 +29,7 @@ export function EditTransactionDialog({
 }: {
   transaction: Transaction;
   /** Performs the actual update (admin route or self-service route) and returns the saved transaction. */
-  onSave: (updates: EditableFields) => Promise<Transaction>;
+  onSave: (updates: TransactionEdits) => Promise<Transaction>;
   onSaved: (updated: Transaction) => void;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -46,42 +39,67 @@ export function EditTransactionDialog({
   const [status, setStatus] = React.useState<TransactionStatus>(transaction.status);
   const [amount, setAmount] = React.useState(String(transaction.amount));
   const [direction, setDirection] = React.useState<"credit" | "debit">(transaction.direction);
+  const [fee, setFee] = React.useState(String(transaction.fee ?? 0));
+  const [date, setDate] = React.useState(() => transactionDateFields(transaction.createdAt).date);
+  const [time, setTime] = React.useState(() => transactionDateFields(transaction.createdAt).time);
+  const [timezone, setTimezone] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const pending = React.useRef(false);
+
+  function changeOpen(next: boolean) {
+    if (pending.current) return;
+    if (next) {
+      setDescription(transaction.description);
+      setCounterparty(transaction.counterparty ?? "");
+      setReference(transaction.reference);
+      setStatus(transaction.status);
+      setAmount(String(transaction.amount));
+      setDirection(transaction.direction);
+      setFee(String(transaction.fee ?? 0));
+      const current = transactionDateFields(transaction.createdAt);
+      setDate(current.date); setTime(current.time);
+      setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    }
+    setOpen(next);
+  }
 
   async function handleSave() {
-    const parsedAmount = Number(amount);
-    if (!(parsedAmount > 0)) {
-      toast.error("Amount must be a positive number.");
-      return;
-    }
-    setSaving(true);
+    if (pending.current) return;
     try {
-      const updated = await onSave({ description, counterparty, reference, status, amount: parsedAmount, direction });
+      if (!amount.trim() || !fee.trim()) { toast.error("Enter an amount and a fee. Use 0 for no fee."); return; }
+      const current = transactionDateFields(transaction.createdAt);
+      // Leave the original instant (including milliseconds/DST offset) untouched unless edited.
+      const createdAt = date === current.date && time === current.time ? undefined : transactionTimestamp(date, time);
+      const edits = parseTransactionEdits({ description, counterparty, reference, status, amount: Number(amount), direction, fee: Number(fee), ...(createdAt ? { createdAt } : {}) });
+      pending.current = true; setSaving(true);
+      const updated = await onSave(edits);
       toast.success("Transaction updated.");
       onSaved(updated);
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to update transaction.");
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button size="sm" variant="ghost">
           <Pencil className="size-3.5" /> Edit
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit transaction receipt</DialogTitle>
+          <DialogDescription>Update the transaction details, date, time and fee.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <p className="text-muted-foreground text-xs">
-            Changing the amount or direction updates the account balance to match — the difference is applied
-            immediately, so the balance always reflects this transaction&apos;s new value.
+            Changes to the amount, direction or fee update the demo account balance by the difference.
+            Fees are deducted from the balance.
           </p>
           <div>
             <Label htmlFor="edit-tx-description">Description</Label>
@@ -111,6 +129,22 @@ export function EditTransactionDialog({
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="min-w-0">
+              <Label htmlFor="edit-tx-date">Transaction date</Label>
+              <Input id="edit-tx-date" type="date" min="0001-01-01" max="9999-12-31" value={date} onChange={(event) => setDate(event.target.value)} disabled={saving} aria-describedby="edit-tx-timezone" />
+            </div>
+            <div className="min-w-0">
+              <Label htmlFor="edit-tx-time">Transaction time</Label>
+              <Input id="edit-tx-time" type="time" step="1" value={time} onChange={(event) => setTime(event.target.value)} disabled={saving} aria-describedby="edit-tx-timezone" />
+            </div>
+          </div>
+          <p id="edit-tx-timezone" className="text-xs text-muted-foreground">Date and time use your device’s timezone{timezone ? ` (${timezone})` : ""}.</p>
+          <div>
+            <Label htmlFor="edit-tx-fee">Fee ({transaction.currency})</Label>
+            <Input id="edit-tx-fee" type="number" min="0" step="0.01" inputMode="decimal" value={fee} onChange={(event) => setFee(event.target.value)} disabled={saving} />
+            <p className="mt-1 text-xs text-muted-foreground">Enter 0 for no fee.</p>
           </div>
           <div>
             <Label htmlFor="edit-tx-counterparty">Counterparty</Label>

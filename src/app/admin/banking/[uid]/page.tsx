@@ -10,6 +10,7 @@ import { useRequireAdmin } from "@/hooks/use-require-admin";
 import { getAuthHeaders } from "@/lib/licensing/client-auth";
 import { formatCurrency, formatDate, maskAccountNumber } from "@/lib/banking/format";
 import { transactionLabels, statusColors } from "@/lib/banking/transaction-meta";
+import { transactionBalanceDelta } from "@/lib/banking/transaction-edit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -143,11 +144,16 @@ export default function AdminBankingUserPage() {
   }
 
   function handleTransactionSaved(updated: Transaction) {
-    setData((prev) =>
-      prev
-        ? { ...prev, transactions: prev.transactions.map((t) => (t.id === updated.id ? updated : t)) }
-        : prev,
-    );
+    setData((prev) => {
+      if (!prev) return prev;
+      const previous = prev.transactions.find(tx => tx.id === updated.id);
+      const delta = previous ? transactionBalanceDelta(previous, updated) : 0;
+      return {
+        ...prev,
+        account: prev.account?.id === updated.accountId ? { ...prev.account, balance: Math.round(prev.account.balance * 100 + delta) / 100 } : prev.account,
+        transactions: prev.transactions.map(tx => tx.id === updated.id ? updated : tx).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+      };
+    });
   }
 
   if (authLoading || !isAdmin) {
