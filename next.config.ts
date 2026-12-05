@@ -8,6 +8,13 @@ const nextConfig: NextConfig = {
   // functions that import it crashing instantly with no stack trace on
   // Vercel. Marking it external fixes that.
   serverExternalPackages: ["firebase-admin"],
+  async headers() {
+    return ["/auth/forgot-password", "/auth/reset-password"].map(source => ({ source, headers: [
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+    ] }));
+  },
 };
 
 export default nextConfig;

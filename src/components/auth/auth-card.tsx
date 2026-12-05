@@ -20,7 +20,7 @@ export function AuthCard({
   description: string;
   children: ReactNode;
   footer?: ReactNode;
-  mode: "login" | "signup";
+  mode: "login" | "signup" | "recovery";
 }) {
   return (
     <div className="relative isolate overflow-hidden bg-[#f1f5ff] px-4 pb-24 pt-8 dark:bg-[#0c1020] sm:px-6 sm:py-14 lg:px-8">
@@ -41,7 +41,7 @@ export function AuthCard({
           <div className="relative my-auto py-10">
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">Welcome to EazyTool</p>
             <h2 className="mt-5 max-w-md text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
-              {mode === "login" ? "Pick up right where you left off." : "Your next idea starts here."}
+              {mode === "recovery" ? "Let’s get you back to your workspace." : mode === "login" ? "Pick up right where you left off." : "Your next idea starts here."}
             </h2>
             <p className="mt-5 max-w-md text-base leading-relaxed text-slate-300">
               Websites, email, domains and everyday business tools in one easy-to-use place.
@@ -67,7 +67,7 @@ export function AuthCard({
             <Image src="/eazytools-logo-dark.png" alt="EazyTool" width={1040} height={700} className="hidden h-auto w-24 dark:block" priority />
           </Link>
           <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-            <span className="size-1.5 rounded-full bg-primary" /> {mode === "login" ? "Welcome back" : "Get started"}
+            <span className="size-1.5 rounded-full bg-primary" /> {mode === "recovery" ? "Account recovery" : mode === "login" ? "Welcome back" : "Get started"}
           </div>
           <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">{title}</h1>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-base">{description}</p>

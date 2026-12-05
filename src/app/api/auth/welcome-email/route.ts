@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { renderWelcomeEmail } from "@/lib/email/welcome-template";
-import { getEazyToolEmailFrom } from "@/lib/email/config";
-import { sendEmail } from "@/lib/email/send";
+import { sendEazyToolAuthEmail } from "@/lib/email/auth-email";
+import { EAZYTOOL_AUTH_ORIGIN } from "@/lib/auth/password-reset-links";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
 
 function cleanName(value: unknown, email: string) {
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const origin = (process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin).replace(/\/$/, "");
+  const origin = EAZYTOOL_AUTH_ORIGIN;
   const email = renderWelcomeEmail({
     name: cleanName(body?.name, caller.email),
     dashboardUrl: `${origin}/dashboard`,
@@ -25,9 +25,8 @@ export async function POST(request: Request) {
   });
 
   try {
-    const result = await sendEmail({
+    const result = await sendEazyToolAuthEmail({
       to: caller.email,
-      from: getEazyToolEmailFrom(),
       subject: email.subject,
       html: email.html,
       text: email.text,

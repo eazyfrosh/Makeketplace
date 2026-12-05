@@ -6,6 +6,7 @@ import Script from "next/script";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { isAuthRecoveryPath } from "@/lib/auth/password-reset-links";
 import {
   analyticsConsentStorageKey,
   ga4Configured,
@@ -31,11 +32,23 @@ type ConsentChoice = "accepted" | "rejected" | null;
 const settingsEvent = "eazytool:analytics-settings";
 
 export function AnalyticsSettingsButton() {
+  const pathname = usePathname();
+  if (isAuthRecoveryPath(pathname)) return null;
   if (!ga4Configured() && !tiktokConfigured()) return null;
   return <button type="button" className="hover:text-foreground" onClick={() => window.dispatchEvent(new Event(settingsEvent))}>Cookie settings</button>;
 }
 
 export function AnalyticsConsent() {
+  const pathname = usePathname();
+  return isAuthRecoveryPath(pathname) ? <RecoveryTrackingOff /> : <AnalyticsConsentControls />;
+}
+
+function RecoveryTrackingOff() {
+  React.useEffect(() => { setAnalyticsEnabled(false); setMarketingEnabled(false); }, []);
+  return null;
+}
+
+function AnalyticsConsentControls() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
