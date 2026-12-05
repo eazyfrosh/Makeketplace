@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { BankingLoginDetailsPanel } from "@/components/banking/login-details-panel";
 
 export default function BankingDashboardPage() {
   const { user } = useAuth();
@@ -143,6 +144,8 @@ export default function BankingDashboardPage() {
             </div>
           )
         )}
+
+        {data && <BankingLoginDetailsPanel key={data.account.userId} profileId={data.account.userId} />}
 
         <Card>
           <CardHeader className="flex-row items-center justify-between">

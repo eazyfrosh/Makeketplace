@@ -149,3 +149,16 @@ export function replaceCard(): Promise<{ ok: true }> {
 export function getNovabankSsoUrl(): Promise<{ redirectUrl: string }> {
   return api("/api/banking/sso/novabank");
 }
+
+export interface BankingLoginDetails {
+  email: string;
+  passwordSaved: boolean;
+  configured: boolean;
+  hasPin: boolean;
+}
+export function getBankingLoginDetails(profileId: string): Promise<BankingLoginDetails> {
+  return api("/api/banking/credentials", { cache: "no-store", headers: { "x-banking-profile": profileId } });
+}
+export function revealBankingPassword(profileId: string, pin: string): Promise<{ email: string; password: string }> {
+  return api("/api/banking/credentials", { method: "POST", cache: "no-store", headers: { "x-banking-profile": profileId }, body: JSON.stringify({ pin }) });
+}

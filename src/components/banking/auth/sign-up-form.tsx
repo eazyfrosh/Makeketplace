@@ -116,6 +116,7 @@ export function SignUpForm({ onSuccess, onSwitchToSignIn }: { onSuccess: () => v
           <Button type="submit" disabled={submitting} className="mt-2 w-full">
             {submitting ? "Creating account…" : "Create account"}
           </Button>
+          <p className="text-xs text-muted-foreground">Your banking login details are saved encrypted when secure storage is available. Your transaction PIN protects password reveal on your banking dashboard.</p>
         </form>
         <button type="button" onClick={onSwitchToSignIn} className="text-muted-foreground text-sm hover:underline">
           Already have a banking account? Sign in

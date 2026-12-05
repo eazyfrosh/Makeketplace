@@ -8,6 +8,8 @@ import { checkAndRecordPinAttempt } from "@/lib/banking/store";
 import { getOrBootstrapAccount } from "@/lib/banking/bootstrap";
 import { createOwnedBankingProfile } from "@/lib/banking/owned-profiles";
 import { syncNovaBankCredential } from "@/lib/banking/novabank";
+import { saveVerifiedBankingPassword } from "@/lib/banking/credential-vault";
+import type { BankingProfile } from "@/lib/banking/types";
 
 interface RegisterBody {
   email: string;
@@ -38,7 +40,7 @@ export async function POST(request: Request) {
   const profileId = `bank_${randomUUID()}`;
 
   const now = new Date().toISOString();
-  try { await createOwnedBankingProfile({
+  const profile: BankingProfile = {
     userId: profileId,
     ownerUserId: caller.uid,
     transactionPin: null,
@@ -48,12 +50,14 @@ export async function POST(request: Request) {
     lastName,
     createdAt: now,
     updatedAt: now,
-  }); } catch (error) {
+  };
+  try { await createOwnedBankingProfile(profile); } catch (error) {
     const message = error instanceof Error ? error.message : "Could not create banking profile.";
     return NextResponse.json({ error: message.includes("already registered") ? message : "Banking profile creation is temporarily unavailable." }, { status: message.includes("already registered") ? 409 : 503 });
   }
 
   await getOrBootstrapAccount(profileId, `${firstName} ${lastName}`);
+  await saveVerifiedBankingPassword(profile, password);
 
   const novaBankSync = await syncNovaBankCredential({ email, password, firstName, lastName });
   if (!novaBankSync.ok) {

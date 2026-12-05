@@ -7,6 +7,7 @@ import { checkAndRecordPinAttempt, resetPinAttempts } from "@/lib/banking/store"
 import { findOwnedBankingProfile } from "@/lib/banking/owned-profiles";
 import { verifySecret } from "@/lib/banking/crypto";
 import { syncNovaBankCredential } from "@/lib/banking/novabank";
+import { saveVerifiedBankingPassword } from "@/lib/banking/credential-vault";
 
 interface LoginBody {
   email: string;
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
     );
   }
   await resetPinAttempts(attemptKey);
+  await saveVerifiedBankingPassword(profile, password);
 
   if (profile.firstName && profile.lastName) {
     const novaBankSync = await syncNovaBankCredential({
