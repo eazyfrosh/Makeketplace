@@ -24,6 +24,7 @@ export type TransactionType =
   | "demo_adjustment";
 
 export type TransactionStatus = "pending" | "completed" | "failed" | "cancelled";
+export type TransactionNoteType = "note" | "warning";
 
 export interface Transaction {
   id: string;
@@ -40,6 +41,8 @@ export interface Transaction {
   counterpartyAccount?: string;
   recipientBank?: string;
   fee?: number;
+  note?: string;
+  noteType?: TransactionNoteType;
   createdAt: string;
 }
 

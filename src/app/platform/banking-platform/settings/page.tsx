@@ -379,8 +379,8 @@ export default function BankingSettingsPage() {
             <div className="mt-6 rounded-xl border bg-muted/30 p-4">
               <p className="text-sm font-medium">Manage cards and transaction receipts</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Freeze or unblock a card from Cards. Edit a receipt&apos;s description, reference, or status from
-                Transactions.
+                Freeze or unblock a card from Cards. Open Transactions to edit receipt details, date, time or fee,
+                and add an optional note or warning.
               </p>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                 <Button asChild variant="outline" className="w-full sm:w-auto">

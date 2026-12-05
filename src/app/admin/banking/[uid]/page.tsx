@@ -322,7 +322,10 @@ export default function AdminBankingUserPage() {
                   <tbody>
                     {data.transactions.map((tx) => (
                       <tr key={tx.id} className="border-t border-white/10">
-                        <td className="px-4 py-3 font-medium">{tx.description}</td>
+                        <td className="px-4 py-3 font-medium">
+                          {tx.description}
+                          {tx.note?.trim() && <p className={`mt-1 max-w-xs whitespace-pre-wrap break-words text-xs font-normal line-clamp-2 ${tx.noteType === "warning" ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}`}><span className="font-semibold">{tx.noteType === "warning" ? "Warning" : "Note"}:</span> {tx.note}</p>}
+                        </td>
                         <td className="px-4 py-3 text-muted-foreground">{transactionLabels[tx.type]}</td>
                         <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
                           {formatDate(tx.createdAt)}

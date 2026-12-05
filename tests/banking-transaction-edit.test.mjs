@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
+import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import ts from "typescript";
 
+const nodeRequire = createRequire(import.meta.url);
+
 function load(path, dependencies = {}) {
   const exports = {};
-  runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
+  runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
     exports, Date, global: {}, console: { error() {} },
     require(name) { if (name in dependencies) return dependencies[name]; throw new Error(name); },
   });
@@ -53,6 +57,49 @@ test("local date/time round trips across timezones and invalid calendar dates ar
     assert.throws(() => edit.transactionTimestamp("2026-12-06", "25:00"));
     assert.throws(() => edit.transactionTimestamp("", ""));
   } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
+});
+
+test("notes and warnings validate as bounded plain text; omitted fields preserve existing messages", () => {
+  const parsed = edit.parseTransactionEdits({ note: "  First line\r\nSecond line  ", noteType: "warning" });
+  assert.equal(parsed.note, "First line\nSecond line");
+  assert.equal(parsed.noteType, "warning");
+  assert.equal(edit.parseTransactionEdits({ note: "x".repeat(2000) }).note.length, 2000);
+  for (const note of [null, 7, {}, "x".repeat(2001)]) assert.throws(() => edit.parseTransactionEdits({ note }));
+  for (const noteType of [null, "alert", "WARNING", true]) assert.throws(() => edit.parseTransactionEdits({ noteType }));
+  const existing = { ...original, note: "Keep this message", noteType: "note" };
+  const updated = edit.applyTransactionEdits(existing, edit.parseTransactionEdits({ description: "Changed description" }));
+  assert.equal(updated.note, existing.note);
+  assert.equal(updated.noteType, "note");
+});
+
+test("message edits persist, can change type or clear, and do not change dates, fees or balances", async () => {
+  const store = await fixture();
+  await store.editTransactionForUser("owner", original.id, edit.parseTransactionEdits({ note: "First line\nSecond line", noteType: "note" }));
+  const saved = (await store.getTransactionsForUser("owner"))[0];
+  assert.equal(saved.note, "First line\nSecond line");
+  assert.equal(saved.noteType, "note");
+  await store.editTransactionForUser("owner", original.id, edit.parseTransactionEdits({ noteType: "warning" }));
+  assert.equal((await store.getTransactionById(original.id)).noteType, "warning");
+  await store.editTransactionForUser("owner", original.id, edit.parseTransactionEdits({ note: "   " }));
+  const cleared = await store.getTransactionById(original.id);
+  assert.equal(cleared.note, "");
+  assert.equal(cleared.createdAt, original.createdAt);
+  assert.equal(cleared.fee, original.fee);
+  assert.equal((await store.getAccountById(account.id)).balance, account.balance);
+});
+
+test("receipt notes escape HTML, retain line breaks and hide blank messages", () => {
+  const { TransactionNote } = load("../src/components/banking/transaction-note.tsx", {
+    "react/jsx-runtime": nodeRequire("react/jsx-runtime"), "lucide-react": nodeRequire("lucide-react"),
+    "@/lib/utils": { cn: (...parts) => parts.filter(Boolean).join(" ") },
+  });
+  const markup = renderToStaticMarkup(TransactionNote({ note: '<script>alert("demo")</script>\nSecond line', noteType: "warning" }));
+  assert.ok(markup.includes('aria-label="Transaction warning"'));
+  assert.ok(markup.includes("&lt;script&gt;"));
+  assert.equal(markup.includes("<script>"), false);
+  assert.ok(markup.includes("\nSecond line"));
+  assert.equal(TransactionNote({ note: "  " }), null);
+  assert.ok(renderToStaticMarkup(TransactionNote({ note: "Plain note" })).includes('aria-label="Transaction note"'));
 });
 
 test("date-only edits preserve the balance, amount, fee and exact original instant when omitted", async () => {
@@ -135,13 +182,18 @@ test("admin and self-service routes enforce authentication and ownership before 
   assert.equal((await ownRoute.PATCH(request({ fee: 9 }), params)).status, 401);
   admin = { uid: "admin" };
   assert.equal((await adminRoute.PATCH(request({ fee: -1 }), params)).status, 400);
-  const response = await adminRoute.PATCH(request({ fee: 9, createdAt: "2026-12-11T13:25:00.000Z" }), params);
+  const response = await adminRoute.PATCH(request({ fee: 9, createdAt: "2026-12-11T13:25:00.000Z", note: "Demo warning", noteType: "warning" }), params);
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).transaction.createdAt, "2026-12-11T13:25:00.000Z");
+  const body = await response.json();
+  assert.equal(body.transaction.createdAt, "2026-12-11T13:25:00.000Z");
+  assert.equal(body.transaction.note, "Demo warning");
+  assert.equal(body.transaction.noteType, "warning");
   caller = { uid: "other-owner" };
   assert.equal((await ownRoute.PATCH(request({ fee: 0 }), params)).status, 401);
   session = true;
   assert.equal((await ownRoute.PATCH(request({ fee: 0, userId: "owner" }), params)).status, 404);
   caller = { uid: "owner" };
+  assert.equal((await ownRoute.PATCH(request({ note: { html: "bad" } }), params)).status, 400);
   assert.equal((await ownRoute.PATCH(request({ fee: 0 }), params)).status, 200);
+  assert.equal((await store.getTransactionById(original.id)).note, "Demo warning");
 });

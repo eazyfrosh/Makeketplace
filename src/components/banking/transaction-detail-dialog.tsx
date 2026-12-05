@@ -11,6 +11,7 @@ import type { Transaction } from "@/lib/banking/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { TransactionNote } from "./transaction-note";
 
 function DetailRow({ label, value }: { label: string; value?: React.ReactNode }) {
   if (value === undefined || value === null || value === "") return null;
@@ -77,6 +78,7 @@ export function TransactionDetailDialog({
                 />
                 <DetailRow label="Currency" value={transaction.currency} />
               </div>
+              {transaction.note?.trim() && <div className="py-4"><TransactionNote note={transaction.note} noteType={transaction.noteType} /></div>}
             </div>
 
             <div className="flex flex-wrap gap-2 px-6 py-5">

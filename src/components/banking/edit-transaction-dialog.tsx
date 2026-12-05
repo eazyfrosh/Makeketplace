@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { TransactionNote } from "./transaction-note";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
@@ -17,8 +19,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { Transaction, TransactionStatus } from "@/lib/banking/types";
-import { parseTransactionEdits, transactionDateFields, transactionTimestamp, type TransactionEdits } from "@/lib/banking/transaction-edit";
+import type { Transaction, TransactionNoteType, TransactionStatus } from "@/lib/banking/types";
+import { parseTransactionEdits, transactionDateFields, transactionTimestamp, TRANSACTION_NOTE_MAX_LENGTH, type TransactionEdits } from "@/lib/banking/transaction-edit";
 
 const statuses: TransactionStatus[] = ["pending", "completed", "failed", "cancelled"];
 
@@ -43,6 +45,8 @@ export function EditTransactionDialog({
   const [date, setDate] = React.useState(() => transactionDateFields(transaction.createdAt).date);
   const [time, setTime] = React.useState(() => transactionDateFields(transaction.createdAt).time);
   const [timezone, setTimezone] = React.useState("");
+  const [note, setNote] = React.useState(transaction.note ?? "");
+  const [noteType, setNoteType] = React.useState<TransactionNoteType>(transaction.noteType ?? "note");
   const [saving, setSaving] = React.useState(false);
   const pending = React.useRef(false);
 
@@ -56,6 +60,8 @@ export function EditTransactionDialog({
       setAmount(String(transaction.amount));
       setDirection(transaction.direction);
       setFee(String(transaction.fee ?? 0));
+      setNote(transaction.note ?? "");
+      setNoteType(transaction.noteType ?? "note");
       const current = transactionDateFields(transaction.createdAt);
       setDate(current.date); setTime(current.time);
       setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -70,7 +76,7 @@ export function EditTransactionDialog({
       const current = transactionDateFields(transaction.createdAt);
       // Leave the original instant (including milliseconds/DST offset) untouched unless edited.
       const createdAt = date === current.date && time === current.time ? undefined : transactionTimestamp(date, time);
-      const edits = parseTransactionEdits({ description, counterparty, reference, status, amount: Number(amount), direction, fee: Number(fee), ...(createdAt ? { createdAt } : {}) });
+      const edits = parseTransactionEdits({ description, counterparty, reference, status, amount: Number(amount), direction, fee: Number(fee), note, noteType, ...(createdAt ? { createdAt } : {}) });
       pending.current = true; setSaving(true);
       const updated = await onSave(edits);
       toast.success("Transaction updated.");
@@ -168,6 +174,24 @@ export function EditTransactionDialog({
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="space-y-3 rounded-2xl border border-border/60 bg-muted/20 p-4">
+            <div>
+              <Label htmlFor="edit-tx-note-type">Message type</Label>
+              <Select value={noteType} onValueChange={(value) => setNoteType(value as TransactionNoteType)} disabled={saving}>
+                <SelectTrigger id="edit-tx-note-type" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="note">Note</SelectItem><SelectItem value="warning">Warning</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="edit-tx-note">{noteType === "warning" ? "Warning message" : "Note"} (optional)</Label>
+              <Textarea id="edit-tx-note" rows={4} maxLength={TRANSACTION_NOTE_MAX_LENGTH} value={note} onChange={(event) => setNote(event.target.value)} disabled={saving} placeholder={noteType === "warning" ? "Write a warning for this transaction…" : "Add a helpful note for this transaction…"} aria-describedby="edit-tx-note-help edit-tx-note-count" />
+              <div className="mt-2 flex items-start justify-between gap-3 text-xs text-muted-foreground">
+                <p id="edit-tx-note-help">Shown on this transaction’s EazyTool receipt. Leave blank to remove it.</p>
+                <span id="edit-tx-note-count" className="shrink-0">{note.length}/{TRANSACTION_NOTE_MAX_LENGTH}</span>
+              </div>
+            </div>
+            {note.trim() && <div className="space-y-2"><p className="text-xs font-medium text-muted-foreground">Receipt preview</p><TransactionNote note={note} noteType={noteType} /></div>}
           </div>
         </div>
         <DialogFooter>

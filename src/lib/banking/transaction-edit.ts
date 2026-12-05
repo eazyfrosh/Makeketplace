@@ -1,4 +1,6 @@
-import type { Transaction, TransactionStatus } from "./types";
+import type { Transaction, TransactionNoteType, TransactionStatus } from "./types";
+
+export const TRANSACTION_NOTE_MAX_LENGTH = 2000;
 
 export interface TransactionEdits {
   description?: string;
@@ -11,6 +13,8 @@ export interface TransactionEdits {
   direction?: "credit" | "debit";
   fee?: number;
   createdAt?: string;
+  note?: string;
+  noteType?: TransactionNoteType;
 }
 
 export class TransactionEditError extends Error {
@@ -37,6 +41,14 @@ export function parseTransactionEdits(value: unknown): TransactionEdits {
   }
   if (body.amount !== undefined) edits.amount = money(body.amount, true, "Amount");
   if (body.fee !== undefined) edits.fee = money(body.fee, false, "Fee");
+  if (body.note !== undefined) {
+    if (typeof body.note !== "string" || body.note.length > TRANSACTION_NOTE_MAX_LENGTH) throw new TransactionEditError(`Note or warning must be text of at most ${TRANSACTION_NOTE_MAX_LENGTH} characters.`);
+    edits.note = body.note.replace(/\r\n?/g, "\n").trim();
+  }
+  if (body.noteType !== undefined) {
+    if (body.noteType !== "note" && body.noteType !== "warning") throw new TransactionEditError("Choose Note or Warning.");
+    edits.noteType = body.noteType;
+  }
   if (body.status !== undefined) {
     if (!["pending", "completed", "failed", "cancelled"].includes(body.status as string)) throw new TransactionEditError("Invalid status.");
     edits.status = body.status as TransactionStatus;
