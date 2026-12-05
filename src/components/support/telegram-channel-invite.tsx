@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, BellRing, Send, X } from "lucide-react";
+import { useSupportChatOpen } from "./support-chat-state";
 
 const CHANNEL_URL = "https://t.me/eazy_tool";
 const DISMISSED_UNTIL_KEY = "eazytool_telegram_channel_dismissed_until";
@@ -16,10 +17,11 @@ function isPublicPage(pathname: string) {
 export function TelegramChannelInvite() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
+  const supportOpen = useSupportChatOpen();
   const publicPage = isPublicPage(pathname);
 
   useEffect(() => {
-    if (!publicPage) return;
+    if (!publicPage || supportOpen) return;
     try {
       const dismissedUntil = Number(window.localStorage.getItem(DISMISSED_UNTIL_KEY));
       if (dismissedUntil > Date.now()) return;
@@ -31,7 +33,7 @@ export function TelegramChannelInvite() {
       try { window.localStorage.setItem(TELEGRAM_INVITE_ACTIVE_KEY, "1"); } catch { /* no-op */ }
     }, 6000);
     return () => window.clearTimeout(timer);
-  }, [publicPage, pathname]);
+  }, [publicPage, pathname, supportOpen]);
 
   function dismiss() {
     setVisible(false);
@@ -43,7 +45,7 @@ export function TelegramChannelInvite() {
     }
   }
 
-  if (!publicPage || !visible) return null;
+  if (!publicPage || !visible || supportOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm sm:p-8">

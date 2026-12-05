@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Check, Crown, X } from "lucide-react";
 import { TELEGRAM_INVITE_ACTIVE_KEY } from "@/components/support/telegram-channel-invite";
+import { useSupportChatOpen } from "./support-chat-state";
 
 const DISMISSED_UNTIL_KEY = "eazytool_subscription_invite_dismissed_until";
 const DISMISS_FOR_MS = 14 * 24 * 60 * 60 * 1000;
@@ -16,10 +17,11 @@ function isPublicPage(pathname: string) {
 export function SubscriptionInvite() {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
+  const supportOpen = useSupportChatOpen();
   const publicPage = isPublicPage(pathname);
 
   useEffect(() => {
-    if (!publicPage || pathname === "/pricing") return;
+    if (!publicPage || pathname === "/pricing" || supportOpen) return;
     try {
       const dismissedUntil = Number(window.localStorage.getItem(DISMISSED_UNTIL_KEY));
       if (dismissedUntil > Date.now()) return;
@@ -35,7 +37,7 @@ export function SubscriptionInvite() {
       setVisible(true);
     }, 15000);
     return () => window.clearTimeout(timer);
-  }, [pathname, publicPage]);
+  }, [pathname, publicPage, supportOpen]);
 
   function dismiss() {
     setVisible(false);
@@ -46,7 +48,7 @@ export function SubscriptionInvite() {
     }
   }
 
-  if (!publicPage || pathname === "/pricing" || !visible) return null;
+  if (!publicPage || pathname === "/pricing" || !visible || supportOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[59] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm sm:p-8">

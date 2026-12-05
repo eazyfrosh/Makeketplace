@@ -170,6 +170,9 @@ service cloud.firestore {
     match /sms_settings/{userId} { allow read, write: if false; }
     match /auth_login_limits/{limitId} { allow read, write: if false; }
 
+    // Private live chat is read and written through the authenticated API only.
+    match /supportChatConversations/{document=**} { allow read, write: if false; }
+
     // Support tickets: owner or admin only.
     match /supportTickets/{ticketId} {
       allow read: if isOwner(resource.data.userId) || isAdmin();
