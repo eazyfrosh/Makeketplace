@@ -65,6 +65,8 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
           counterpartyAccount: transaction.counterpartyAccount,
           recipientBank: transaction.recipientBank,
           fee: transaction.fee,
+          note: transaction.note ?? "",
+          noteType: transaction.noteType ?? "note",
           createdAt: transaction.createdAt,
         })),
       }),
@@ -83,4 +85,16 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
 
 export function novaBankRedirectUrl(token: string) {
   return `${NOVABANK_APP_URL}/sso?token=${encodeURIComponent(token)}`;
+}
+
+/** A display-sync failure must never turn a committed edit into a failed ledger write. */
+export async function syncEditedTransactionToNovaBank(userId: string) {
+  const warning = "Transaction saved in EazyTool, but NovaBank could not be updated. Reopen the Banking Platform to retry synchronization.";
+  try {
+    const sync = await syncUserToNovaBank(userId);
+    return { novaBankSynced: sync.ok, syncWarning: sync.ok ? null : warning };
+  } catch {
+    console.error("[banking/novabank-sync] edited transaction sync failed");
+    return { novaBankSynced: false, syncWarning: warning };
+  }
 }

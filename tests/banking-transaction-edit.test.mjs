@@ -167,12 +167,18 @@ test("admin and self-service routes enforce authentication and ownership before 
   let admin = null;
   let caller = null;
   let session = false;
+  let syncAvailable = true;
+  const synced = [];
   const deps = {
     "next/server": { NextResponse: { json: (body, init) => Response.json(body, init) } },
     "@/lib/licensing/verify-auth": { verifyAdminCaller: async () => admin },
     "@/lib/banking/verify-auth": { verifyCaller: async () => caller },
     "@/lib/banking/session": { verifyBankingSession: async () => session },
     "@/lib/banking/store": store, "@/lib/banking/transaction-edit": edit,
+    "@/lib/banking/novabank-sync": { syncEditedTransactionToNovaBank: async uid => {
+      synced.push({ uid, transaction: await store.getTransactionById(original.id) });
+      return { novaBankSynced: syncAvailable, syncWarning: syncAvailable ? null : "Saved locally; NovaBank unavailable." };
+    } },
   };
   const adminRoute = load("../src/app/api/banking/admin/users/[uid]/transactions/[txId]/route.ts", deps);
   const ownRoute = load("../src/app/api/banking/transactions/[txId]/route.ts", deps);
@@ -182,12 +188,16 @@ test("admin and self-service routes enforce authentication and ownership before 
   assert.equal((await ownRoute.PATCH(request({ fee: 9 }), params)).status, 401);
   admin = { uid: "admin" };
   assert.equal((await adminRoute.PATCH(request({ fee: -1 }), params)).status, 400);
+  assert.equal(synced.length, 0);
   const response = await adminRoute.PATCH(request({ fee: 9, createdAt: "2026-12-11T13:25:00.000Z", note: "Demo warning", noteType: "warning" }), params);
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.transaction.createdAt, "2026-12-11T13:25:00.000Z");
   assert.equal(body.transaction.note, "Demo warning");
   assert.equal(body.transaction.noteType, "warning");
+  assert.equal(body.novaBankSynced, true);
+  assert.equal(synced[0].uid, "owner");
+  assert.equal(synced[0].transaction.note, "Demo warning");
   caller = { uid: "other-owner" };
   assert.equal((await ownRoute.PATCH(request({ fee: 0 }), params)).status, 401);
   session = true;
@@ -196,4 +206,10 @@ test("admin and self-service routes enforce authentication and ownership before 
   assert.equal((await ownRoute.PATCH(request({ note: { html: "bad" } }), params)).status, 400);
   assert.equal((await ownRoute.PATCH(request({ fee: 0 }), params)).status, 200);
   assert.equal((await store.getTransactionById(original.id)).note, "Demo warning");
+  syncAvailable = false;
+  const offline = await ownRoute.PATCH(request({ note: "Saved while NovaBank is offline", noteType: "note" }), params);
+  assert.equal(offline.status, 200);
+  assert.equal((await offline.json()).novaBankSynced, false);
+  assert.equal((await store.getTransactionById(original.id)).note, "Saved while NovaBank is offline");
+  assert.equal((await store.getAccountById(account.id)).balance, 900);
 });

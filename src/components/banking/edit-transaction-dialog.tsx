@@ -19,7 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { Transaction, TransactionNoteType, TransactionStatus } from "@/lib/banking/types";
+import type { Transaction, TransactionEditResult, TransactionNoteType, TransactionStatus } from "@/lib/banking/types";
 import { parseTransactionEdits, transactionDateFields, transactionTimestamp, TRANSACTION_NOTE_MAX_LENGTH, type TransactionEdits } from "@/lib/banking/transaction-edit";
 
 const statuses: TransactionStatus[] = ["pending", "completed", "failed", "cancelled"];
@@ -31,7 +31,7 @@ export function EditTransactionDialog({
 }: {
   transaction: Transaction;
   /** Performs the actual update (admin route or self-service route) and returns the saved transaction. */
-  onSave: (updates: TransactionEdits) => Promise<Transaction>;
+  onSave: (updates: TransactionEdits) => Promise<TransactionEditResult>;
   onSaved: (updated: Transaction) => void;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -78,9 +78,10 @@ export function EditTransactionDialog({
       const createdAt = date === current.date && time === current.time ? undefined : transactionTimestamp(date, time);
       const edits = parseTransactionEdits({ description, counterparty, reference, status, amount: Number(amount), direction, fee: Number(fee), note, noteType, ...(createdAt ? { createdAt } : {}) });
       pending.current = true; setSaving(true);
-      const updated = await onSave(edits);
-      toast.success("Transaction updated.");
-      onSaved(updated);
+      const result = await onSave(edits);
+      onSaved(result.transaction);
+      if (result.novaBankSynced) toast.success("Transaction updated on EazyTool and NovaBank.");
+      else toast.warning(result.syncWarning || "Saved in EazyTool. Reopen the Banking Platform to retry NovaBank synchronization.");
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to update transaction.");

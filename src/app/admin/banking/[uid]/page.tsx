@@ -346,7 +346,7 @@ export default function AdminBankingUserPage() {
                               callAction(`/api/banking/admin/users/${uid}/transactions/${tx.id}`, {
                                 method: "PATCH",
                                 body: JSON.stringify(updates),
-                              }).then((body) => body.transaction)
+                              })
                             }
                             onSaved={handleTransactionSaved}
                           />

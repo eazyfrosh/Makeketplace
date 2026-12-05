@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyAdminCaller } from "@/lib/licensing/verify-auth";
 import { editTransactionForUser } from "@/lib/banking/store";
 import { parseTransactionEdits, TransactionEditError } from "@/lib/banking/transaction-edit";
+import { syncEditedTransactionToNovaBank } from "@/lib/banking/novabank-sync";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ uid: string; txId: string }> }) {
   const admin = await verifyAdminCaller(request);
@@ -10,7 +11,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ui
     const { uid, txId } = await params;
     const edits = parseTransactionEdits(await request.json().catch(() => null));
     const transaction = await editTransactionForUser(uid, txId, edits);
-    return NextResponse.json({ transaction });
+    const sync = await syncEditedTransactionToNovaBank(uid);
+    return NextResponse.json({ transaction, ...sync });
   } catch (error) {
     if (error instanceof TransactionEditError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("[banking/admin/transaction-edit] update failed");

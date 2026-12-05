@@ -143,7 +143,7 @@ export default function TransactionsPage() {
                   <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                     <EditTransactionDialog
                       transaction={tx}
-                      onSave={(updates) => editOwnTransaction(tx.id, updates).then((res) => res.transaction)}
+                      onSave={(updates) => editOwnTransaction(tx.id, updates)}
                       onSaved={() => reload()}
                     />
                   </TableCell>

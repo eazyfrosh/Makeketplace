@@ -46,6 +46,12 @@ export interface Transaction {
   createdAt: string;
 }
 
+export interface TransactionEditResult {
+  transaction: Transaction;
+  novaBankSynced: boolean;
+  syncWarning: string | null;
+}
+
 export type CardType = "virtual" | "physical";
 export type CardNetwork = "visa" | "mastercard" | "verve";
 export type CardStatus = "active" | "frozen" | "blocked";
