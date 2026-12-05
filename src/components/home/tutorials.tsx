@@ -16,13 +16,15 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-// Add a normal YouTube URL to youtubeUrl and a YouTube Shorts URL to youtubeShortsUrl when each tutorial is ready to publish.
+// Add a normal YouTube URL to youtubeUrl, a Shorts URL to youtubeShortsUrl, or
+// a long-form mobile guide to mobileYoutubeUrl when each tutorial is ready.
 const TUTORIALS = [
   { title: "EazyTool from start to finish", description: "Learn how to find a tool, create your work, preview the result, and manage everything from your account.", image: "/hero/showcase-launch.png", youtubeUrl: "https://youtu.be/84iecZfsqdw", youtubeShortsUrl: "https://www.youtube.com/shorts/sQ0XASqiPXI", featured: true },
   { title: "Subscribe to EazyTool", description: "Learn how to compare plans, choose the subscription that fits your needs, and complete your payment safely.", image: "/service-previews/premium-templates.png", serviceHref: "/pricing", youtubeUrl: "https://youtu.be/fbY4ZV83E0A", youtubeShortsUrl: "https://youtube.com/shorts/7BW-jO1b9-0?si=ue1SxYO7EL1GGqbu" },
   { title: "Website Builder", description: "See how to choose a template, edit your website, and prepare it for publishing.", image: "/service-previews/website-builder-showcase.png", serviceHref: "/services/premium-templates", youtubeUrl: "", youtubeShortsUrl: "" },
   { title: "Email Designer", description: "Learn how to create a professional email, preview it, and prepare it for sending.", image: "/service-previews/email-designer-v3.png", serviceHref: "/services/email-designer", youtubeUrl: "", youtubeShortsUrl: "" },
   { title: "Flight Itinerary Booking", description: "Follow the steps for creating a clear itinerary and downloading the finished document.", image: "/service-previews/flight-itinerary-showcase.png", serviceHref: "/services/airline-booking-platform", youtubeUrl: "https://youtu.be/Y737ChvD-so", youtubeShortsUrl: "" },
+  { title: "Banking Platform", description: "Learn how to use the Banking Platform on your phone, from opening the dashboard to managing your account.", image: "/service-previews/banking-demo-showcase.png", serviceHref: "/services/banking-platform", youtubeUrl: "", youtubeShortsUrl: "", mobileYoutubeUrl: "https://youtu.be/kEbUGXlk_PE" },
   { title: "Tracking Page", description: "Learn how to create shipments, share tracking details, and update delivery progress.", image: "/services/logistics/logistics-website-showcase-branded.png", serviceHref: "/services/logistics-platform", youtubeUrl: "", youtubeShortsUrl: "" },
   { title: "Receipt Generator", description: "See how to choose a template, edit the details, preview your receipt, and export it.", image: "/service-previews/receipt-generator-showcase.png", serviceHref: "/services/receipt-generator", youtubeUrl: "", youtubeShortsUrl: "" },
   { title: "Support Websites", description: "Learn how to customize a help website, add your branding, and publish it for customers.", image: "/service-previews/support-website-showcase.png", serviceHref: "/services/support-website-templates", youtubeUrl: "", youtubeShortsUrl: "" },
@@ -45,7 +47,9 @@ function getYouTubeEmbedUrl(url: string) {
 
 function TutorialViewer({ tutorial, children }: { tutorial: Tutorial; children: ReactNode }) {
   const [deviceMode, setDeviceMode] = React.useState<"laptop" | "mobile">("laptop");
-  const selectedVideoUrl = deviceMode === "mobile" ? tutorial.youtubeShortsUrl : tutorial.youtubeUrl;
+  const mobileVideoUrl = "mobileYoutubeUrl" in tutorial ? tutorial.mobileYoutubeUrl : "";
+  const selectedVideoUrl = deviceMode === "mobile" ? mobileVideoUrl || tutorial.youtubeShortsUrl : tutorial.youtubeUrl;
+  const mobileVideoIsLongForm = Boolean(mobileVideoUrl);
   const embedUrl = selectedVideoUrl ? getYouTubeEmbedUrl(selectedVideoUrl) : "";
 
   return (
@@ -68,15 +72,15 @@ function TutorialViewer({ tutorial, children }: { tutorial: Tutorial; children: 
             <iframe
               className="h-full w-full"
               src={embedUrl}
-              title={`${tutorial.title} ${deviceMode === "mobile" ? "Shorts" : "video"} tutorial`}
+              title={`${tutorial.title} ${deviceMode === "mobile" && !mobileVideoIsLongForm ? "Shorts" : "video"} tutorial`}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-center px-6 text-center text-white">
               <PlayCircle className="size-12 text-cyan-300" />
-              <p className="mt-4 text-lg font-semibold">This {deviceMode === "mobile" ? "Shorts" : "long-form"} tutorial is coming soon</p>
-              <p className="mt-2 max-w-md text-sm text-white/65">We are preparing the {deviceMode === "mobile" ? "short mobile guide" : "full step-by-step guide"} for this service. Check back soon for the video.</p>
+              <p className="mt-4 text-lg font-semibold">This {deviceMode === "mobile" && !mobileVideoIsLongForm ? "Shorts" : "long-form"} tutorial is coming soon</p>
+              <p className="mt-2 max-w-md text-sm text-white/65">We are preparing the {deviceMode === "mobile" && !mobileVideoIsLongForm ? "short mobile guide" : "full step-by-step guide"} for this service. Check back soon for the video.</p>
             </div>
           )}
           </div>
