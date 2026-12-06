@@ -14,6 +14,7 @@ import { ServiceCard } from "@/components/marketing/service-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { SubscriptionStatusNotice } from "@/components/subscriptions/subscription-status-notice";
 
 const HERO_SLIDES = [
   { image: "/service-previews/website-builder-showcase.png", title: "Build something you are proud to share.", description: "Start with a clear brief, follow the guided steps, and preview your website before it goes live.", benefit: "Beginner-friendly from the first click", benefitIcon: MousePointerClick, alt: "EazyTool website builder showcase" },
@@ -61,6 +62,7 @@ export function ServicesClient() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <SubscriptionStatusNotice className="mb-6" />
       <section className="relative isolate min-h-[42rem] overflow-hidden rounded-[2rem] border border-white/15 bg-[#071126] text-white shadow-[0_35px_110px_-55px_rgba(37,99,235,.9)] sm:min-h-[34rem]" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
         {HERO_SLIDES.map((item, index) => <Image key={item.image} src={item.image} alt={item.alt} fill priority={index === 0} sizes="(min-width: 1024px) 85vw, 100vw" className={`object-cover object-center transition-opacity duration-700 ${index === activeSlide ? "opacity-100" : "opacity-0"}`} />)}
         <div className="absolute inset-0 bg-gradient-to-r from-[#050b1b]/[.98] via-[#071126]/[.84] to-[#071126]/30" />

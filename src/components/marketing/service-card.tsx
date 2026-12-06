@@ -10,10 +10,14 @@ import { Button } from "@/components/ui/button";
 import { ServiceVisual } from "@/components/marketing/service-visual";
 import { BuyNowButton } from "@/components/marketing/buy-now-button";
 import { useWishlistStore } from "@/lib/store/wishlist-store";
+import { useSubscriptionStatus } from "@/context/subscription-context";
+import { Badge } from "@/components/ui/badge";
 
 export function ServiceCard({ service, index = 0 }: { service: Service; index?: number }) {
   const wishlisted = useWishlistStore((s) => s.has(service.slug));
   const toggle = useWishlistStore((s) => s.toggle);
+  const { hasToolAccess, status, checking } = useSubscriptionStatus();
+  const included = !checking && !service.comingSoon && hasToolAccess(service.slug);
   const isSupportTemplates = service.slug === "support-website-templates";
   const primaryHref = isSupportTemplates ? "/support-templates" : `/services/${service.slug}`;
   const categoryLabel = service.category === "ai"
@@ -63,6 +67,7 @@ export function ServiceCard({ service, index = 0 }: { service: Service; index?: 
             </div>}
           </div>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{service.tagline}</p>
+          {included && <Badge variant="outline" className="mt-3 border-emerald-500/30 text-emerald-700 dark:text-emerald-300">{status?.isSubscribed ? "Included in your subscription" : "Access enabled"}</Badge>}
         </div>
 
         <div>

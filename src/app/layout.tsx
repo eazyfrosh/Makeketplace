@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/layout/theme-provider";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { AuthProvider } from "@/context/auth-context";
+import { SubscriptionProvider } from "@/context/subscription-context";
 import { RefCapture } from "@/components/affiliate/ref-capture";
 import { TelegramLiveChat } from "@/components/support/telegram-live-chat";
 import { TelegramChannelInvite } from "@/components/support/telegram-channel-invite";
@@ -88,6 +89,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
+            <SubscriptionProvider>
             <RefCapture />
             <div className="relative flex min-h-screen flex-col">
               <SiteHeader />
@@ -108,6 +110,7 @@ export default function RootLayout({
                 },
               }}
             />
+            </SubscriptionProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

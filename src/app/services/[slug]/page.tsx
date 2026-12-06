@@ -19,6 +19,7 @@ import { BuyNowButton } from "@/components/marketing/buy-now-button";
 import { WishlistButton } from "@/components/marketing/wishlist-button";
 import { ServiceCard } from "@/components/marketing/service-card";
 import { PremiumTemplateCatalog } from "@/components/premium-templates/premium-template-catalog";
+import { SubscriptionStatusNotice } from "@/components/subscriptions/subscription-status-notice";
 
 function screenshotLabel(shot: string) {
   if (!shot.startsWith("/")) return shot;
@@ -66,6 +67,7 @@ export default async function ServiceDetailPage({
           <div className="absolute left-1/2 top-0 h-[420px] w-[800px] -translate-x-1/2 rounded-full bg-gradient-brand opacity-10 blur-[120px]" />
         </div>
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+          <SubscriptionStatusNotice className="mb-8" />
           <nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <Link href="/services" className="hover:text-foreground">
               Services
@@ -103,9 +105,7 @@ export default async function ServiceDetailPage({
                     <Link href="/support-templates">Browse Templates</Link>
                   </Button>
                 ) : isPremiumTemplates ? (
-                  <Button size="lg" asChild>
-                    <Link href="#templates">Open Website Builder</Link>
-                  </Button>
+                  <BuyNowButton serviceSlug={service.slug} size="lg" fallbackHref="#templates" fallbackLabel="Open Website Builder" />
                 ) : service.comingSoon ? (
                   <Button size="lg" disabled>Coming soon</Button>
                 ) : (
