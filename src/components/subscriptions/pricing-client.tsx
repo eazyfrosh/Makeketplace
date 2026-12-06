@@ -22,7 +22,7 @@ const serviceBenefits: Record<string, string> = {
   "airline-booking-platform": "Create and save sample flight itineraries and boarding passes.",
   "logistics-platform": "Create shipments, share tracking numbers, and update delivery progress.",
   "receipt-generator": "Design, preview, and download professional demo receipts.",
-  "email-designer": "Design reusable emails, preview them, and send from a verified domain.",
+  "email-designer": "Design reusable emails, preview them, and send from EazyTool’s shared address.",
   "qr-code-generator": "Create and download QR codes for links, contact details, and more.",
   "support-website-templates": "Customize and publish a branded customer help website.",
 };
@@ -120,7 +120,7 @@ export function PricingClient() {
                 </div>
 
                 <div className="border-t border-border/70 bg-muted/20 p-6 sm:p-9"><div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end"><div><h3 className="text-xl font-semibold">Explore what’s included</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">Open any tool to see what you can create before choosing a plan.</p></div><p className="text-sm font-medium text-primary">{includedServices.length} available tools</p></div><ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{includedServices.map((service) => <li key={service.slug} className="rounded-2xl border border-border/70 bg-background/75 p-4 transition hover:border-primary/35 hover:shadow-sm"><Link href={`/services/${service.slug}`} className="flex items-start justify-between gap-3 font-semibold text-foreground hover:text-primary"><span>{service.name}</span><ArrowRight className="mt-0.5 size-4 shrink-0" /></Link><p className="mt-2 text-sm leading-6 text-muted-foreground">{serviceBenefits[service.slug] ?? service.tagline}</p></li>)}</ul></div>
-                <p className="px-6 pb-6 pt-5 text-center text-xs leading-5 text-muted-foreground sm:px-9">Email sending also requires a verified sender domain. Subscription access applies to currently available tools and templates.</p>
+                <p className="px-6 pb-6 pt-5 text-center text-xs leading-5 text-muted-foreground sm:px-9">Email Flashing uses EazyTool’s shared sender; no domain purchase is required. Subscription access applies to currently available tools and templates.</p>
               </article>
             ))}
           </div>

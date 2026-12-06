@@ -94,7 +94,7 @@ test("Email Designer replaces the invitation preset with the banking preset", ()
 
 test("server forces tests to the signed-in email and requires consent for other recipients", () => {
   const route = readFileSync(new URL("../src/app/api/email-flash/send/route.ts", import.meta.url), "utf8");
-  for (const marker of ["verifyCaller", "requireReceiptEmailAccess", "caller.email", "recipientConsentConfirmed", "consumeReceiptEmailRateLimit", "requestId", "senderIdentityId", "getSenderIdentity", "getEmailDomainForUser"]) assert.ok(route.includes(marker), marker);
+  for (const marker of ["verifyCaller", "requireReceiptEmailAccess", "caller.email", "recipientConsentConfirmed", "consumeReceiptEmailRateLimit", "requestId", "getSharedEmailSender", "consumeSharedEmailQuota"]) assert.ok(route.includes(marker), marker);
   assert.ok(!route.includes("getReceiptTransaction"));
   assert.ok(!route.includes("transactionId"));
 });

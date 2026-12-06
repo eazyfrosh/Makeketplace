@@ -5,13 +5,19 @@ import { requireReceiptEmailAccess } from "@/lib/receipt-email/access";
 import { listReceiptTemplates, logReceiptEmailAudit, saveReceiptTemplate } from "@/lib/receipt-email/store";
 import { receiptTemplateInputSchema } from "@/lib/receipt-email/validation";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
+import { getSharedEmailSender } from "@/lib/receipt-email/sender";
+import { emailDomainProvider } from "@/lib/email-domains/provider";
 
 export async function GET(request: Request) {
   const caller = await verifyCaller(request);
   if (!caller) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   try {
     await requireReceiptEmailAccess(caller);
-    return NextResponse.json({ templates: await listReceiptTemplates(caller.uid) });
+    const sender = getSharedEmailSender();
+    return NextResponse.json({
+      templates: await listReceiptTemplates(caller.uid),
+      sender: { address: sender?.address ?? "", displayName: sender?.displayName ?? "EazyTool", configured: Boolean(sender && emailDomainProvider.isConfigured()) },
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error && error.message === "ACTIVE_SUBSCRIPTION_REQUIRED" ? "An active subscription is required for Email Flashing." : "Designs are temporarily unavailable." }, { status: error instanceof Error && error.message === "ACTIVE_SUBSCRIPTION_REQUIRED" ? 403 : 503 });
   }

@@ -55,7 +55,8 @@ export const receiptSendInputSchema = z.object({
   mode: z.enum(["test", "delivery"]),
   recipientEmail: z.string().trim().toLowerCase().email().max(254).optional(),
   recipientConsentConfirmed: z.boolean().default(false),
-  senderIdentityId: z.string().trim().min(1).max(160),
+  // Accepted for older open tabs; never used to select the shared sender.
+  senderIdentityId: z.string().trim().min(1).max(160).optional(),
 });
 
 export type ReceiptTemplateInput = z.infer<typeof receiptTemplateInputSchema>;

@@ -3,11 +3,17 @@ import { NextResponse } from "next/server";
 
 import { requireReceiptEmailAccess } from "@/lib/receipt-email/access";
 import { emailDomainProvider } from "@/lib/email-domains/provider";
-import { consumeEmailDomainSendQuota, getEmailDomainForUser, getSenderIdentity, isRecipientSuppressed } from "@/lib/email-domains/store";
+import { isRecipientSuppressed } from "@/lib/email-domains/store";
 import { renderReceiptEmail, renderReceiptEmailText } from "@/lib/receipt-email/render";
-import { consumeReceiptEmailRateLimit, createReceiptSend, getReceiptSend, getReceiptTemplate, logReceiptEmailAudit, updateReceiptSend } from "@/lib/receipt-email/store";
+import { consumeReceiptEmailRateLimit, consumeSharedEmailQuota, createReceiptSend, getReceiptSend, getReceiptTemplate, logReceiptEmailAudit, updateReceiptSend } from "@/lib/receipt-email/store";
 import { receiptSendInputSchema } from "@/lib/receipt-email/validation";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
+import { getSharedEmailSender } from "@/lib/receipt-email/sender";
+
+function existingSendResponse(send: NonNullable<Awaited<ReturnType<typeof getReceiptSend>>>) {
+  if (["failed", "bounced", "complained", "suppressed"].includes(send.status)) return NextResponse.json({ send, error: "This send was not successful. Review its delivery status before trying again." }, { status: 409 });
+  return NextResponse.json({ send });
+}
 
 export async function POST(request: Request) {
   const caller = await verifyCaller(request);
@@ -20,21 +26,16 @@ export async function POST(request: Request) {
     const recipientEmail = input.mode === "test" ? caller.email.trim().toLowerCase() : input.recipientEmail?.trim().toLowerCase();
     if (!recipientEmail) return NextResponse.json({ error: input.mode === "test" ? "Your signed-in account has no email address." : "Recipient email is required." }, { status: 400 });
     if (input.mode === "delivery" && !input.recipientConsentConfirmed) return NextResponse.json({ error: "Confirm that the recipient consented to receive this email." }, { status: 400 });
-    if (await isRecipientSuppressed(caller.uid, recipientEmail)) return NextResponse.json({ error: "This recipient is suppressed after a bounce or spam complaint." }, { status: 409 });
-
     const sendId = `eds_${createHash("sha256").update(`${caller.uid}:${input.requestId}`).digest("hex").slice(0, 32)}`;
     const existing = await getReceiptSend(sendId);
-    if (existing) return NextResponse.json({ send: existing });
+    if (existing) return existingSendResponse(existing);
     const template = await getReceiptTemplate(input.templateId);
     if (!template || template.userId !== caller.uid || template.schemaVersion !== 2) return NextResponse.json({ error: "Design not found." }, { status: 404 });
-    const sender = await getSenderIdentity(input.senderIdentityId);
-    if (!sender || sender.userId !== caller.uid || !sender.enabled) return NextResponse.json({ error: "Select a verified sender that belongs to your account." }, { status: 403 });
-    const emailDomain = await getEmailDomainForUser(sender.emailDomainId, caller.uid);
-    if (!emailDomain || emailDomain.domainId !== sender.domainId || emailDomain.domain !== sender.domain || emailDomain.status !== "ready" || emailDomain.suspended) return NextResponse.json({ error: "This sender domain is not verified or sending has been suspended." }, { status: 403 });
-    if (sender.address !== `${sender.localPart}@${emailDomain.domain}`) return NextResponse.json({ error: "The sender identity is invalid." }, { status: 403 });
-    if (!emailDomainProvider.isConfigured()) return NextResponse.json({ error: "Email delivery is not configured." }, { status: 503 });
+    const sender = getSharedEmailSender();
+    if (!sender || !emailDomainProvider.isConfigured()) return NextResponse.json({ error: "Email delivery is not configured. Please contact EazyTool support." }, { status: 503 });
+    if (await isRecipientSuppressed(caller.uid, recipientEmail) || await isRecipientSuppressed(sender.scope, recipientEmail)) return NextResponse.json({ error: "This recipient is suppressed after a bounce or spam complaint." }, { status: 409 });
     await consumeReceiptEmailRateLimit(caller.uid);
-    await consumeEmailDomainSendQuota(emailDomain.id, caller.uid);
+    await consumeSharedEmailQuota(sender.scope);
 
     const now = new Date().toISOString();
     const send = {
@@ -46,9 +47,7 @@ export async function POST(request: Request) {
       recipientEmail,
       brandName: template.brandName,
       senderEmail: sender.address,
-      senderIdentityId: sender.id,
-      domainId: sender.domainId,
-      emailDomainId: emailDomain.id,
+      senderScope: sender.scope,
       senderDisplayName: sender.displayName,
       replyTo: sender.replyTo,
       subject: input.mode === "test" ? `[TEST] ${template.subject}` : template.subject,
@@ -61,7 +60,13 @@ export async function POST(request: Request) {
       createdAt: now,
       updatedAt: now,
     };
-    await createReceiptSend(send);
+    try { await createReceiptSend(send); }
+    catch (error) {
+      if ((error as { code?: number }).code !== 6) throw error;
+      const claimed = await getReceiptSend(sendId);
+      if (!claimed) throw error;
+      return existingSendResponse(claimed);
+    }
     try {
       const result = await emailDomainProvider.sendEmail({ fromName: sender.displayName, from: sender.address, replyTo: sender.replyTo, to: recipientEmail, subject: send.subject, html: renderReceiptEmail(template), text: renderReceiptEmailText(template), idempotencyKey: sendId });
       const providerEmailId = result.messageId;
@@ -70,7 +75,8 @@ export async function POST(request: Request) {
       await logReceiptEmailAudit({ actorId: caller.uid, action: input.mode === "test" ? "email.test_sent" : "email.sent", targetId: sendId, recipientEmail, consentConfirmed: completed.recipientConsentConfirmed });
       return NextResponse.json({ send: completed });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "The email could not be sent.";
+      void error;
+      const message = "The email provider could not accept this message. Please contact EazyTool support if this continues.";
       await updateReceiptSend(sendId, { status: "failed", error: message, updatedAt: new Date().toISOString() });
       await logReceiptEmailAudit({ actorId: caller.uid, action: "email.failed", targetId: sendId, error: message });
       return NextResponse.json({ error: message }, { status: 502 });
@@ -78,10 +84,10 @@ export async function POST(request: Request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "The email could not be sent.";
     if (message === "RATE_LIMITED") return NextResponse.json({ error: "Hourly Email Flashing sending limit reached. Try again later." }, { status: 429 });
-    if (message === "DOMAIN_RATE_LIMITED") return NextResponse.json({ error: "This domain's hourly sending limit has been reached." }, { status: 429 });
-    if (message === "EMAIL_DOMAIN_NOT_READY") return NextResponse.json({ error: "The selected sender domain is not ready." }, { status: 409 });
+    if (message === "SHARED_EMAIL_RATE_LIMITED") return NextResponse.json({ error: "Email delivery is busy. Please try again later." }, { status: 429 });
+    if (message === "SHARED_EMAIL_NOT_CONFIGURED") return NextResponse.json({ error: "Email delivery is not configured. Please contact EazyTool support." }, { status: 503 });
     if (message === "ACTIVE_SUBSCRIPTION_REQUIRED") return NextResponse.json({ error: "An active subscription is required for Email Flashing." }, { status: 403 });
-    console.error("[email-designer] send failed", error);
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[email-designer] send failed");
+    return NextResponse.json({ error: "The email could not be sent. Please try again later." }, { status: 500 });
   }
 }

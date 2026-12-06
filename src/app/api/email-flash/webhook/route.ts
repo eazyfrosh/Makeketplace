@@ -28,6 +28,7 @@ export async function POST(request: Request) {
       const send = await updateReceiptSendByProviderId(providerEmailId, status, failure);
       if (send?.emailDomainId && ["delivered", "bounced", "complained", "failed"].includes(status)) await recordEmailDomainDelivery(send.emailDomainId, status as "delivered" | "bounced" | "complained" | "failed");
       if (send && ["bounced", "complained", "suppressed"].includes(status)) await suppressRecipient(send.userId, send.recipientEmail, status);
+      if (send?.senderScope && ["bounced", "complained", "suppressed"].includes(status)) await suppressRecipient(send.senderScope, send.recipientEmail, status);
     }
     return NextResponse.json({ received: true });
   } catch (error) { await releaseProviderEvent(eventId); console.error("[email-designer] webhook processing failed", error); return NextResponse.json({ error: "Webhook processing failed." }, { status: 500 }); }

@@ -207,7 +207,7 @@ export const services: Service[] = [
     features: [
       "Visual branded-email editor",
       "Desktop and mobile live previews",
-      "Verified sender-domain protection",
+      "Shared sender — no domain purchase required",
       "Announcement, invitation, order and support templates",
       "Saved templates and send history",
       "Delivery and failure tracking",

@@ -37,9 +37,9 @@ test("registration, wallet reversal, payment verification and retries are idempo
   for (const marker of ["payment?.amount !== pendingOrder.amountCents", "payment?.currency !== pendingOrder.currency", 'payment?.metadata?.purpose !== "domain_registration"']) assert.ok(verify.includes(marker), marker);
 });
 
-test("email sending enforces owner, verified domain, server-built From and suppression", () => {
+test("Email Flashing enforces design owner, shared server-built From and suppression", () => {
   const send = read("../src/app/api/email-flash/send/route.ts");
-  for (const marker of ["sender.userId !== caller.uid", 'emailDomain.status !== "ready"', "emailDomain.suspended", "sender.address !==", "isRecipientSuppressed", "consumeEmailDomainSendQuota", "emailDomainProvider.sendEmail"]) assert.ok(send.includes(marker), marker);
+  for (const marker of ["template.userId !== caller.uid", "getSharedEmailSender", "isRecipientSuppressed", "consumeSharedEmailQuota", "emailDomainProvider.sendEmail"]) assert.ok(send.includes(marker), marker);
   assert.ok(!send.includes("body.from")); assert.ok(!send.includes("input.from"));
 });
 

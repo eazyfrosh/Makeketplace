@@ -82,6 +82,23 @@ export async function logReceiptEmailAudit(value: Record<string, unknown>) {
   await db().collection(AUDIT).add({ ...value, createdAt: new Date().toISOString() });
 }
 
+/** Aggregate limit protects the shared identity across all customer accounts. */
+export async function consumeSharedEmailQuota(scope: string) {
+  const maximum = Number(process.env.EMAIL_FLASH_HOURLY_LIMIT ?? 50);
+  if (!Number.isSafeInteger(maximum) || maximum < 1) throw new Error("SHARED_EMAIL_NOT_CONFIGURED");
+  const ref = db().collection(LIMITS).doc(scope);
+  const now = Date.now();
+  await db().runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const value = snap.data() ?? {};
+    const started = Number(value.windowStartedAt ?? 0);
+    const inWindow = now - started < 3_600_000;
+    const count = inWindow ? Number(value.count ?? 0) : 0;
+    if (count >= maximum) throw new Error("SHARED_EMAIL_RATE_LIMITED");
+    tx.set(ref, { scope, windowStartedAt: inWindow ? started : now, count: count + 1, updatedAt: new Date(now).toISOString() });
+  });
+}
+
 export async function getReceiptEmailAdminSummary() {
   const database = db();
   const [templates, sends] = await Promise.all([

@@ -47,6 +47,7 @@ export interface ReceiptEmailSend {
   brandName: string;
   senderEmail: string;
   senderIdentityId?: string;
+  senderScope?: string;
   domainId?: string;
   emailDomainId?: string;
   senderDisplayName?: string;
