@@ -20,10 +20,16 @@ export type TransactionType =
   | "deposit"
   | "withdrawal"
   | "card_payment"
+  | "bill_payment"
+  | "loan_disbursement"
+  | "loan_repayment"
+  | "investment"
+  | "interest"
+  | "currency_conversion"
   | "admin_adjustment"
   | "demo_adjustment";
 
-export type TransactionStatus = "pending" | "completed" | "failed" | "cancelled";
+export type TransactionStatus = "pending" | "completed" | "failed" | "cancelled" | "scheduled" | "reversed";
 export type TransactionNoteType = "note" | "warning";
 
 export interface Transaction {
@@ -43,6 +49,10 @@ export interface Transaction {
   fee?: number;
   note?: string;
   noteType?: TransactionNoteType;
+  /** Server-assigned provenance for receipts originally created on NovaBank. */
+  novaBankTransactionId?: string;
+  novaBankUserId?: string;
+  novaBankAccountId?: string;
   createdAt: string;
 }
 

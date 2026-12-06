@@ -20,6 +20,12 @@ export const transactionIcons: Record<TransactionType, LucideIcon> = {
   card_payment: Wallet,
   admin_adjustment: ShieldCheck,
   demo_adjustment: Sparkles,
+  bill_payment: Wallet,
+  loan_disbursement: ArrowDownLeft,
+  loan_repayment: ArrowUpRight,
+  investment: Landmark,
+  interest: ArrowDownLeft,
+  currency_conversion: ArrowLeftRight,
 };
 
 export const transactionLabels: Record<TransactionType, string> = {
@@ -31,6 +37,12 @@ export const transactionLabels: Record<TransactionType, string> = {
   card_payment: "Card payment",
   admin_adjustment: "Admin adjustment",
   demo_adjustment: "Demo adjustment",
+  bill_payment: "Bill payment",
+  loan_disbursement: "Loan disbursement",
+  loan_repayment: "Loan repayment",
+  investment: "Investment",
+  interest: "Interest",
+  currency_conversion: "Currency conversion",
 };
 
 export const statusColors: Record<
@@ -41,4 +53,6 @@ export const statusColors: Record<
   completed: "success",
   failed: "destructive",
   cancelled: "secondary",
+  scheduled: "warning",
+  reversed: "secondary",
 };

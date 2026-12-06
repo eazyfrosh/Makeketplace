@@ -26,6 +26,7 @@ interface AdminBankingDetail {
   account: Account | null;
   card: Omit<BankCard, "cardNumber" | "cvv" | "pin"> | null;
   transactions: Transaction[];
+  syncWarning?: string | null;
 }
 
 export default function AdminBankingUserPage() {
@@ -303,7 +304,8 @@ export default function AdminBankingUserPage() {
           )}
 
           <div className="mt-8">
-            <h2 className="text-xl font-semibold">Transactions</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Transactions</h2><Button variant="outline" onClick={() => load()} disabled={loading}>Refresh transactions</Button></div>
+            {data.syncWarning && <p role="status" className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{data.syncWarning}</p>}
             {data.transactions.length === 0 ? (
               <EmptyState className="mt-6" title="No transactions yet" description="This user hasn't made any transactions." />
             ) : (

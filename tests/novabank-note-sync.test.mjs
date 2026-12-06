@@ -13,9 +13,9 @@ function fixture() {
     exports, AbortSignal, process: { env: { NOVABANK_SSO_SHARED_SECRET: "test-only-secret" } }, console: { error() {} },
     require: name => name === "server-only" ? {} : {
       getBankingProfile: async () => { if (fail) throw new Error("database unavailable"); return { email: "demo@example.test", firstName: "Demo", lastName: "User", ownerUserId: "owner", userId: "bank_demo" }; },
-      repairStarterBankingData: async () => {}, getAccountForUser: async () => ({ balance: 100 }), getTransactionsForUser: async () => [transaction],
+      repairStarterBankingData: async () => {}, getAccountForUser: async () => ({ id: "account_demo", balance: 100 }), getTransactionsForUser: async () => [transaction], importNovaBankLedger: async () => 0,
     },
-    fetch: async (url, options) => { calls.push({ url, options, body: JSON.parse(options.body) }); return { ok: true, json: async () => ({ token: "test-only-token" }) }; },
+    fetch: async (url, options) => { calls.push({ url, options, body: JSON.parse(options.body) }); return { ok: true, json: async () => ({ token: "test-only-token", ledgerSyncVersion: 2, nativeLedger: { userId: "eazytool_bank_demo", accountId: "nova-account", currency: "USD", transactions: [] } }) }; },
   });
   return { service: exports, transaction, calls, fail: () => { fail = true; } };
 }

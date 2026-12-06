@@ -8,6 +8,7 @@ import { adminDb, isAdminDbConfigured } from "@/lib/licensing/admin-db";
 import type { Account, BankCard, BankingProfile, Transaction } from "@/lib/banking/types";
 import { getBankingIdentity } from "@/lib/banking/identity";
 import { applyTransactionEdits, transactionBalanceDelta, TransactionEditError, type TransactionEdits } from "@/lib/banking/transaction-edit";
+import { importedContribution, novaBankImportRecords } from "@/lib/banking/novabank-ledger";
 
 export const isBankingBackendDurable = isAdminDbConfigured;
 
@@ -190,6 +191,48 @@ export async function updateTransaction(tx: Transaction): Promise<void> {
     return;
   }
   demoStore().transactions.set(tx.id, tx);
+}
+
+/** Import original NovaBank records once, with their account delta in the same commit. */
+export async function importNovaBankLedger(userId: string, accountId: string, ledger: unknown): Promise<number> {
+  const input = novaBankImportRecords(userId, accountId, ledger);
+  const prepare = (account: Account | undefined, fresh: Transaction[]) => {
+    if (!account || account.userId !== userId || account.currency !== input.currency) throw new Error("Linked banking account mismatch.");
+    const minor = Math.round(account.balance * 100) + fresh.reduce((sum, tx) => sum + importedContribution(tx), 0);
+    if (!Number.isSafeInteger(minor)) throw new Error("Invalid imported balance.");
+    return minor / 100;
+  };
+  let imported = 0;
+  for (let offset = 0; offset < input.transactions.length; offset += 100) {
+    const page = input.transactions.slice(offset, offset + 100);
+    if (adminDb) {
+      const db = adminDb;
+      imported += await db.runTransaction(async write => {
+        const accountRef = db.collection(ACCOUNTS).doc(accountId);
+        const account = (await write.get(accountRef)).data() as Account | undefined;
+        const snapshots = await Promise.all(page.map(tx => write.get(db.collection(TRANSACTIONS).doc(tx.id))));
+        const fresh = page.filter((tx, index) => {
+          if (!snapshots[index].exists) return true;
+          const previous = snapshots[index].data() as Transaction;
+          if (previous.userId !== userId || previous.novaBankTransactionId !== tx.novaBankTransactionId || previous.novaBankUserId !== tx.novaBankUserId) throw new Error("Imported transaction ownership mismatch.");
+          return false;
+        });
+        const balance = prepare(account, fresh);
+        if (fresh.length) write.update(accountRef, { balance });
+        for (const tx of fresh) write.set(db.collection(TRANSACTIONS).doc(tx.id), stripUndefined(tx));
+        return fresh.length;
+      });
+    } else {
+      const store = demoStore();
+      const fresh = page.filter(tx => !store.transactions.has(tx.id));
+      const account = store.accounts.get(accountId);
+      const balance = prepare(account, fresh);
+      if (fresh.length) store.accounts.set(accountId, { ...account!, balance });
+      for (const tx of fresh) store.transactions.set(tx.id, tx);
+      imported += fresh.length;
+    }
+  }
+  return imported;
 }
 
 /** Re-read the ledger and commit its balance delta atomically, including repeated/concurrent edits. */

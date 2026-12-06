@@ -17,12 +17,14 @@ function load(path, dependencies = {}) {
   return exports;
 }
 const edit = load("../src/lib/banking/transaction-edit.ts");
+const nativeLedger = load("../src/lib/banking/novabank-ledger.ts", { "server-only": {}, "node:crypto": nodeRequire("node:crypto"), "./transaction-edit": edit });
 const original = { id: "tx-demo", userId: "owner", accountId: "second-account", type: "transfer_international", direction: "debit", amount: 100, currency: "USD", status: "pending", reference: "DEMO-REF", description: "Demo shipment", fee: 5, createdAt: "2026-12-06T09:30:12.456Z" };
 const account = { id: "second-account", userId: "owner", balance: 895, currency: "USD" };
 function storeFor(adminDb = null) {
   return load("../src/lib/banking/store.ts", {
     "@/lib/licensing/admin-db": { adminDb, isAdminDbConfigured: Boolean(adminDb) },
     "@/lib/banking/identity": {}, "@/lib/banking/transaction-edit": edit,
+    "@/lib/banking/novabank-ledger": nativeLedger,
   });
 }
 async function fixture() {

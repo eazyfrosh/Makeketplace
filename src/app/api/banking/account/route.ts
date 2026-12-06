@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { verifyCaller } from "@/lib/banking/verify-auth";
 import { verifyBankingSession } from "@/lib/banking/session";
 import { getOrBootstrapAccount } from "@/lib/banking/bootstrap";
-import { getAccountsForUser, getBankingProfile } from "@/lib/banking/store";
+import { getAccountForUser, getAccountsForUser, getBankingProfile, getTransactionsForUser } from "@/lib/banking/store";
 import { syncUserToNovaBank } from "@/lib/banking/novabank-sync";
 
 export async function GET(request: Request) {
@@ -20,12 +20,9 @@ export async function GET(request: Request) {
 
   // Bootstrap kept as a fallback for robustness (e.g. a profile that predates
   // this account/profile split) — registration is what normally creates it.
-  const { account, card, transactions } = await getOrBootstrapAccount(
+  const { card } = await getOrBootstrapAccount(
     caller.uid,
     `${profile.firstName ?? caller.email.split("@")[0] ?? "CARDHOLDER"}`,
-  );
-  const accounts = (await getAccountsForUser(caller.uid)).sort(
-    (a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.createdAt.localeCompare(b.createdAt),
   );
 
   // Reconcile the standalone NovaBank view whenever the authoritative
@@ -35,6 +32,8 @@ export async function GET(request: Request) {
   // The operation is idempotent: NovaBank overwrites the mirrored balance
   // and transaction documents using stable identifiers.
   const sync = await syncUserToNovaBank(caller.uid);
+  const [account, allAccounts, transactions] = await Promise.all([getAccountForUser(caller.uid), getAccountsForUser(caller.uid), getTransactionsForUser(caller.uid)]);
+  const accounts = allAccounts.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.createdAt.localeCompare(b.createdAt));
 
   return NextResponse.json({
     account,

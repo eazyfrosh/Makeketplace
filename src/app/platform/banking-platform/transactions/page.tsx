@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, RefreshCw, Search } from "lucide-react";
 
 import { useBankingAccount } from "@/lib/banking/use-account";
 import { editOwnTransaction } from "@/lib/banking/client";
@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 
-const statusFilters: (TransactionStatus | "all")[] = ["all", "completed", "pending", "failed", "cancelled"];
+const statusFilters: (TransactionStatus | "all")[] = ["all", "completed", "pending", "failed", "cancelled", "scheduled", "reversed"];
 
 export default function TransactionsPage() {
   const { data, loading, error, reload } = useBankingAccount();
@@ -55,7 +55,8 @@ export default function TransactionsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight">Transactions</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Transactions</h1><Button variant="outline" onClick={() => reload()} disabled={loading}><RefreshCw className="size-4" />Refresh transactions</Button></div>
+      {data?.syncWarning && <p role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{data.syncWarning}</p>}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[200px] flex-1">

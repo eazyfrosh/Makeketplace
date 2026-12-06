@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getAccountForUser, getBankingProfile, getTransactionsForUser, repairStarterBankingData } from "@/lib/banking/store";
+import { getAccountForUser, getBankingProfile, getTransactionsForUser, importNovaBankLedger, repairStarterBankingData } from "@/lib/banking/store";
 import type { TransactionType } from "@/lib/banking/types";
 
 const NOVABANK_APP_URL = "https://novabankofficial.app";
@@ -47,6 +47,7 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
+        ledgerSyncVersion: 2,
         ...(profile.ownerUserId ? { bankingProfileId: profile.userId } : {}),
         email: profile.email,
         firstName: profile.firstName,
@@ -68,18 +69,23 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
           note: transaction.note ?? "",
           noteType: transaction.noteType ?? "note",
           createdAt: transaction.createdAt,
+          novaBankTransactionId: transaction.novaBankTransactionId,
+          novaBankUserId: transaction.novaBankUserId,
+          novaBankAccountId: transaction.novaBankAccountId,
         })),
       }),
     });
-    const data = (await response.json().catch(() => ({}))) as { token?: string; error?: string };
-    if (!response.ok || !data.token) {
-      console.error("[banking/novabank-sync] provision failed", response.status, data.error);
-      return { ok: false, error: data.error ?? "NovaBank could not update this account." };
+    const data = (await response.json().catch(() => ({}))) as { token?: string; ledgerSyncVersion?: number; nativeLedger?: unknown };
+    if (!response.ok || !data.token || data.ledgerSyncVersion !== 2 || !data.nativeLedger) {
+      console.error("[banking/novabank-sync] provision failed", { status: response.status });
+      return { ok: false, error: "NovaBank could not synchronize this account. Please refresh and try again." };
     }
+    if (profile.ownerUserId && (data.nativeLedger as { userId?: unknown }).userId !== `eazytool_${profile.userId}`) throw new Error("NovaBank profile identity mismatch.");
+    await importNovaBankLedger(userId, account.id, data.nativeLedger);
     return { ok: true, token: data.token };
   } catch (error) {
-    console.error("[banking/novabank-sync] request failed", error);
-    return { ok: false, error: "NovaBank could not be reached right now." };
+    console.error("[banking/novabank-sync] request failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
+    return { ok: false, error: "NovaBank synchronization did not finish. Refresh the Banking Platform to reconcile the latest transactions." };
   }
 }
 

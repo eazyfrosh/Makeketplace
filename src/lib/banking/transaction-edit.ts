@@ -50,7 +50,7 @@ export function parseTransactionEdits(value: unknown): TransactionEdits {
     edits.noteType = body.noteType;
   }
   if (body.status !== undefined) {
-    if (!["pending", "completed", "failed", "cancelled"].includes(body.status as string)) throw new TransactionEditError("Invalid status.");
+    if (!["pending", "completed", "failed", "cancelled", "scheduled", "reversed"].includes(body.status as string)) throw new TransactionEditError("Invalid status.");
     edits.status = body.status as TransactionStatus;
   }
   if (body.direction !== undefined) {
@@ -74,7 +74,11 @@ export function applyTransactionEdits(transaction: Transaction, edits: Transacti
 
 /** Fees are charges in either direction, matching transfer creation's amount + fee deduction. */
 export function transactionBalanceDelta(previous: Transaction, updated: Transaction) {
-  const contribution = (tx: Transaction) => (tx.direction === "credit" ? 1 : -1) * Math.round(tx.amount * 100) - Math.round((tx.fee ?? 0) * 100);
+  const contribution = (tx: Transaction) => {
+    if (tx.novaBankTransactionId && ["failed", "cancelled", "scheduled"].includes(tx.status)) return 0;
+    if (tx.novaBankTransactionId && tx.status === "reversed") return -Math.round((tx.fee ?? 0) * 100);
+    return (tx.direction === "credit" ? 1 : -1) * Math.round(tx.amount * 100) - Math.round((tx.fee ?? 0) * 100);
+  };
   const delta = contribution(updated) - contribution(previous);
   if (!Number.isSafeInteger(delta)) throw new TransactionEditError("The transaction amount is too large.");
   return delta;

@@ -22,7 +22,7 @@ import {
 import type { Transaction, TransactionEditResult, TransactionNoteType, TransactionStatus } from "@/lib/banking/types";
 import { parseTransactionEdits, transactionDateFields, transactionTimestamp, TRANSACTION_NOTE_MAX_LENGTH, type TransactionEdits } from "@/lib/banking/transaction-edit";
 
-const statuses: TransactionStatus[] = ["pending", "completed", "failed", "cancelled"];
+const statuses: TransactionStatus[] = ["pending", "completed", "failed", "cancelled", "scheduled", "reversed"];
 
 export function EditTransactionDialog({
   transaction,
