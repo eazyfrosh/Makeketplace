@@ -11,6 +11,7 @@ const FOOTER_LINKS: { title: string; links: { label: string; href: string }[] }[
     title: "Product",
     links: [
       { label: "All services", href: "/services" },
+      { label: "Step-by-step guides", href: "/help" },
       { label: "Deals", href: "/deals" },
       { label: "Pricing", href: "/pricing" },
       { label: "Wishlist", href: "/wishlist" },
@@ -49,7 +50,7 @@ export function SiteFooter() {
               Practical digital tools and services for professionals who value speed,
               accuracy, and control.
             </p>
-            <Button className="mt-6" variant="secondary" asChild><Link href="/contact"><CircleHelp className="size-4" />Get help</Link></Button>
+            <Button className="mt-6" variant="secondary" asChild><Link href="/help"><CircleHelp className="size-4" />Get help</Link></Button>
           </div>
 
           {FOOTER_LINKS.map((group) => (

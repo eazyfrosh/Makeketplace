@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ArrowUpRight, BellRing, BookOpen, Send } from "lucide-react";
 import { useSupportChatOpen } from "./support-chat-state";
 import { InviteDialog } from "./invite-dialog";
+import { useGuideDialogOpen } from "@/components/guides/guide-dialog-state";
 
 const CHANNEL_URL = "https://t.me/eazy_tool";
 const DISMISSED_UNTIL_KEY = "eazytool_telegram_channel_dismissed_until";
@@ -20,8 +21,10 @@ export function TelegramChannelInvite() {
   const [visible, setVisible] = useState(false);
   const supportOpen = useSupportChatOpen();
   const publicPage = isPublicPage(pathname);
+  const guideOpen = useGuideDialogOpen();
 
   useEffect(() => {
+    if (guideOpen) { setVisible(false); try { window.localStorage.removeItem(TELEGRAM_INVITE_ACTIVE_KEY); } catch { /* Optional invite state. */ } return; }
     if (!publicPage || supportOpen) return;
     try {
       const dismissedUntil = Number(window.localStorage.getItem(DISMISSED_UNTIL_KEY));
@@ -34,7 +37,7 @@ export function TelegramChannelInvite() {
       try { window.localStorage.setItem(TELEGRAM_INVITE_ACTIVE_KEY, "1"); } catch { /* no-op */ }
     }, 6000);
     return () => window.clearTimeout(timer);
-  }, [publicPage, pathname, supportOpen]);
+  }, [publicPage, pathname, supportOpen, guideOpen]);
 
   function dismiss() {
     setVisible(false);
@@ -46,7 +49,7 @@ export function TelegramChannelInvite() {
     }
   }
 
-  if (!publicPage || !visible || supportOpen) return null;
+  if (!publicPage || !visible || supportOpen || guideOpen) return null;
 
   return <InviteDialog accent="telegram" icon={<Send className="size-8 -translate-x-0.5" aria-hidden="true" />} eyebrow="Free community" title="Let’s keep in touch." description="New tools, quick tips and EazyTool updates, straight to your Telegram." onDismiss={dismiss}>
     <div className="mt-5 space-y-3 rounded-2xl border border-sky-500/10 bg-sky-500/[0.05] p-3.5 text-xs sm:text-[13px]">

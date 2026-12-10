@@ -8,6 +8,7 @@ import { TELEGRAM_INVITE_ACTIVE_KEY } from "@/components/support/telegram-channe
 import { useSupportChatOpen } from "./support-chat-state";
 import { InviteDialog } from "./invite-dialog";
 import { useSubscriptionStatus } from "@/context/subscription-context";
+import { useGuideDialogOpen } from "@/components/guides/guide-dialog-state";
 
 const DISMISSED_UNTIL_KEY = "eazytool_subscription_invite_dismissed_until";
 const DISMISS_FOR_MS = 14 * 24 * 60 * 60 * 1000;
@@ -21,10 +22,12 @@ export function SubscriptionInvite() {
   const [visible, setVisible] = useState(false);
   const supportOpen = useSupportChatOpen();
   const publicPage = isPublicPage(pathname);
+  const guideOpen = useGuideDialogOpen();
   const { status, checking } = useSubscriptionStatus();
   const alreadyHasAccess = Boolean(status?.isSubscribed || status?.isAdmin);
 
   useEffect(() => {
+    if (guideOpen) { setVisible(false); return; }
     if (!publicPage || pathname === "/pricing" || supportOpen || checking || alreadyHasAccess) return;
     try {
       const dismissedUntil = Number(window.localStorage.getItem(DISMISSED_UNTIL_KEY));
@@ -41,7 +44,7 @@ export function SubscriptionInvite() {
       setVisible(true);
     }, 15000);
     return () => window.clearTimeout(timer);
-  }, [pathname, publicPage, supportOpen, checking, alreadyHasAccess]);
+  }, [pathname, publicPage, supportOpen, checking, alreadyHasAccess, guideOpen]);
 
   function dismiss() {
     setVisible(false);
@@ -52,7 +55,7 @@ export function SubscriptionInvite() {
     }
   }
 
-  if (!publicPage || pathname === "/pricing" || !visible || supportOpen || checking || alreadyHasAccess) return null;
+  if (!publicPage || pathname === "/pricing" || !visible || supportOpen || checking || alreadyHasAccess || guideOpen) return null;
 
   return <InviteDialog accent="subscription" icon={<Crown className="size-8" aria-hidden="true" />} eyebrow="All Access" title="Bring your next idea to life." description="Your favourite tools and templates, together in one easy workspace." onDismiss={dismiss}>
     <ul className="mt-5 space-y-3 text-xs sm:text-[13px]">

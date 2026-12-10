@@ -6,18 +6,17 @@ const guide = readFileSync(new URL("../src/components/layout/beginner-guide.tsx"
 const hero = readFileSync(new URL("../src/components/home/hero.tsx", import.meta.url), "utf8");
 const header = readFileSync(new URL("../src/components/layout/site-header.tsx", import.meta.url), "utf8");
 
-test("a plain-language getting-started guide is available from the shared header", () => {
+test("the shared header opens the guide matching the current page", () => {
   assert.match(header, /<BeginnerGuide \/>/);
-  assert.match(guide, /What would you like to do\?/);
-  assert.match(guide, /Find a tool/);
-  assert.match(guide, /Create a website/);
-  assert.match(guide, /Design an email/);
-  assert.match(guide, /Use your wallet/);
+  assert.match(guide, /guideForPath\(pathname\)/);
+  assert.match(guide, /<GuideLauncher/);
+  assert.match(guide, /getting-started/);
 });
 
-test("homepage uses beginner-friendly copy and an original optimized image", () => {
-  assert.match(hero, /Simple digital tools/);
-  assert.match(hero, /without needing to be a technology expert/);
-  assert.match(hero, /eazytool-for-everyone\.webp/);
-  assert.equal(existsSync(new URL("../public/home/eazytool-for-everyone.webp", import.meta.url)), true);
+test("homepage retains clear starting actions, guidance and current showcase images", () => {
+  assert.match(hero, /Clear step-by-step guidance/);
+  assert.match(hero, /without starting from scratch/);
+  assert.match(hero, /Create an account/);
+  assert.match(hero, /website-builder-showcase\.png/);
+  assert.equal(existsSync(new URL("../public/service-previews/website-builder-showcase.png", import.meta.url)), true);
 });

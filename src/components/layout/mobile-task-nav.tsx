@@ -30,7 +30,7 @@ export function MobileTaskNav() {
       label: user ? "My account" : "Log in",
       icon: user ? LayoutDashboard : LogIn,
     },
-    { href: "/contact", label: "Help", icon: CircleHelp },
+    { href: "/help", label: "Help", icon: CircleHelp },
   ];
 
   return (

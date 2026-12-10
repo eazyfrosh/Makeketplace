@@ -12,6 +12,7 @@ import { BuyNowButton } from "@/components/marketing/buy-now-button";
 import { useWishlistStore } from "@/lib/store/wishlist-store";
 import { useSubscriptionStatus } from "@/context/subscription-context";
 import { Badge } from "@/components/ui/badge";
+import { getWebsiteGuide } from "@/lib/guides/catalog";
 
 export function ServiceCard({ service, index = 0 }: { service: Service; index?: number }) {
   const wishlisted = useWishlistStore((s) => s.has(service.slug));
@@ -102,6 +103,7 @@ export function ServiceCard({ service, index = 0 }: { service: Service; index?: 
               />
             )}
           </div>
+          {getWebsiteGuide(service.slug) && <Link href={`/help/${service.slug}`} className="mt-3 inline-flex min-h-10 items-center text-xs font-medium text-primary underline underline-offset-4">Step-by-step guide</Link>}
         </div>
       </div>
     </motion.div>

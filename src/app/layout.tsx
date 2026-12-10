@@ -14,6 +14,7 @@ import { TelegramChannelInvite } from "@/components/support/telegram-channel-inv
 import { SubscriptionInvite } from "@/components/support/subscription-invite";
 import { MobileTaskNav } from "@/components/layout/mobile-task-nav";
 import { AnalyticsConsent } from "@/components/analytics/analytics-consent";
+import { PageGuide } from "@/components/guides/page-guide";
 
 import "./globals.css";
 
@@ -93,7 +94,7 @@ export default function RootLayout({
             <RefCapture />
             <div className="relative flex min-h-screen flex-col">
               <SiteHeader />
-              <main id="main-content" className="flex-1">{children}</main>
+              <main id="main-content" className="flex-1"><PageGuide />{children}</main>
               <SiteFooter />
             </div>
             <MobileTaskNav />

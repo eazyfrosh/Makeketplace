@@ -20,6 +20,7 @@ import { WishlistButton } from "@/components/marketing/wishlist-button";
 import { ServiceCard } from "@/components/marketing/service-card";
 import { PremiumTemplateCatalog } from "@/components/premium-templates/premium-template-catalog";
 import { SubscriptionStatusNotice } from "@/components/subscriptions/subscription-status-notice";
+import { getWebsiteGuide } from "@/lib/guides/catalog";
 
 function screenshotLabel(shot: string) {
   if (!shot.startsWith("/")) return shot;
@@ -116,6 +117,7 @@ export default async function ServiceDetailPage({
                   />
                 )}
                 <WishlistButton slug={service.slug} />
+                {getWebsiteGuide(service.slug) && <Button size="lg" variant="outline" asChild><Link href={`/help/${service.slug}`}>How to use this service</Link></Button>}
               </div>
             </div>
 
