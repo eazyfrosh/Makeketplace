@@ -44,6 +44,58 @@ async function aligned(page, selector) {
 }
 async function fits(page) { const r = await bubble(page).boundingBox(); const v = page.viewportSize(); assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= v.width + 1 && r.y + r.height <= v.height + 1, JSON.stringify(r)); }
 try {
+  await scenario("Automatic phone guide starts without a click, stays dismissed and can be replayed", async () => {
+    const h = await workspace();
+    try {
+      await h.page.goto(base + "/services"); await title(h.page, "Type the task you want to do");
+      await aligned(h.page, '[data-tour="service-search"]'); await fits(h.page);
+      if (screenshots) await h.page.screenshot({ path: path.join(screenshots, "automatic-guide-mobile.png") });
+      await next(h.page); await bubble(h.page).getByRole("button", { name: "Skip guide", exact: true }).click();
+      await h.page.waitForTimeout(1400); assert.equal(await bubble(h.page).count(), 0);
+      await h.page.reload(); await h.page.waitForTimeout(1700); assert.equal(await bubble(h.page).count(), 0);
+      await h.page.getByRole("button", { name: "Start pointing tour", exact: true }).click(); await title(h.page, "Narrow the list");
+      await h.page.keyboard.press("Escape");
+      // Navigate without using a tour link: a new page gets its own first-visit guide.
+      await h.page.getByRole("link", { name: "EazyTool home", exact: true }).click(); await title(h.page, "Find a service here");
+      assert.deepEqual(h.errors, []); assert.deepEqual(h.writes, []);
+    } finally { await h.context.close(); }
+  });
+  await scenario("Automatic desktop guide waits for typing and open help before starting", async () => {
+    const h = await workspace({ width: 1440 });
+    try {
+      await h.page.goto(base + "/services");
+      const search = h.page.locator('[data-tour="service-search"]'); await search.fill("email");
+      await h.page.waitForTimeout(1500); assert.equal(await bubble(h.page).count(), 0);
+      assert.equal(await search.evaluate(node => node === document.activeElement), true);
+      await h.page.getByRole("button", { name: "Show steps: Get started with EazyTool", exact: true }).click();
+      await h.page.waitForTimeout(1400); assert.equal(await bubble(h.page).count(), 0);
+      await h.page.keyboard.press("Escape"); await title(h.page, "Type the task you want to do");
+      await fits(h.page); assert.equal(await search.inputValue(), "email");
+      for (let step = 1; step < 5; step++) await next(h.page);
+      await bubble(h.page).getByRole("button", { name: "Finish tour", exact: true }).click();
+      await h.page.reload(); await h.page.waitForTimeout(1500); assert.equal(await bubble(h.page).count(), 0);
+      assert.deepEqual(h.errors, []); assert.deepEqual(h.writes, []);
+    } finally { await h.context.close(); }
+  });
+  await scenario("Automatic guide waits for delayed account controls and works without browser storage", async () => {
+    const h = await workspace({ signedIn: true });
+    try {
+      await h.page.route("**/api/wallet", async route => { await new Promise(resolve => setTimeout(resolve, 1900)); await route.fulfill({ json: { wallet: { balanceMinor: 0, heldMinor: 0 }, recentTransactions: [], limits: { minimumDepositMinor: 100000, maximumSingleDepositMinor: 100000000 } } }); });
+      await h.page.goto(base + "/wallet"); await h.page.waitForTimeout(1100); assert.equal(await bubble(h.page).count(), 0);
+      await title(h.page, "Check available wallet funds"); await aligned(h.page, '[data-tour="wallet-balance"]');
+      await h.page.keyboard.press("Escape");
+      // A denied optional storage API must not crash or repeatedly reopen a guide.
+      await h.page.evaluate(() => {
+        const read = Storage.prototype.getItem, write = Storage.prototype.setItem;
+        Storage.prototype.getItem = function (key) { if (key.startsWith("eazytool_pointing")) throw new Error("Storage unavailable"); return read.call(this, key); };
+        Storage.prototype.setItem = function (key, value) { if (key.startsWith("eazytool_pointing")) throw new Error("Storage unavailable"); write.call(this, key, value); };
+      });
+      await h.page.getByRole("link", { name: "EazyTool home", exact: true }).click(); await title(h.page, "Find a service here");
+      await bubble(h.page).getByRole("button", { name: "Skip guide", exact: true }).click();
+      await h.page.waitForTimeout(1500); assert.equal(await bubble(h.page).count(), 0);
+      assert.deepEqual(h.errors, []); assert.deepEqual(h.writes, []);
+    } finally { await h.context.close(); }
+  });
   await scenario("Spotlight follows the real field while typing and restores keyboard focus on exit", async () => {
     const h = await workspace();
     try {

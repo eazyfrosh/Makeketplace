@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, LocateFixed, MousePointer2, X } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { getPointingTour, type PointingTour } from "@/lib/guides/tours";
 import { placeTourBubble, type TourRect, type TourViewport } from "@/lib/guides/tour-layout";
-import { registerGuideDialog } from "./guide-dialog-state";
+import { registerGuideDialog, useGuideDialogOpen } from "./guide-dialog-state";
 
 interface TourControls { available: boolean; active: boolean; start: () => void; stop: () => void }
 const TourContext = React.createContext<TourControls>({ available: false, active: false, start() {}, stop() {} });
@@ -34,6 +34,12 @@ export function PointingTourProvider({ children }: { children: React.ReactNode }
   const returnFocus = React.useRef<HTMLElement | null>(null);
   const pendingLink = React.useRef<string | null>(null);
   const previousPath = React.useRef(pathname);
+  const shownTours = React.useRef(new Set<string>());
+  const guideDialogOpen = useGuideDialogOpen();
+  const markShown = React.useCallback((id: string) => {
+    shownTours.current.add(id);
+    try { window.localStorage.setItem(`eazytool_pointing_auto_v1:${id}`, "shown"); } catch { /* Remember for this page session when storage is unavailable. */ }
+  }, []);
   const stop = React.useCallback(() => {
     setActive(null); pendingLink.current = null;
     window.requestAnimationFrame(() => {
@@ -43,12 +49,13 @@ export function PointingTourProvider({ children }: { children: React.ReactNode }
   }, []);
   const start = React.useCallback(() => {
     const tour = getPointingTour(pathname); if (!tour) return;
+    markShown(tour.id);
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     let index = 0;
     try { const saved = Number(window.sessionStorage.getItem(`eazytool_pointing_v1:${tour.id}`)); if (Number.isInteger(saved) && saved >= 0 && saved < tour.steps.length) index = saved; } catch { /* Optional reading position. */ }
     pendingLink.current = null;
     setActive({ tour, index });
-  }, [pathname]);
+  }, [pathname, markShown]);
   const isActive = active !== null;
   React.useEffect(() => isActive ? registerGuideDialog() : undefined, [isActive]);
   React.useEffect(() => {
@@ -61,8 +68,29 @@ export function PointingTourProvider({ children }: { children: React.ReactNode }
     if (!active) return;
     const next = pendingLink.current === pathname ? getPointingTour(pathname) : undefined;
     pendingLink.current = null;
-    if (next) setActive({ tour: next, index: 0 }); else stop();
-  }, [pathname, active, stop]);
+    if (next) { markShown(next.id); setActive({ tour: next, index: 0 }); } else stop();
+  }, [pathname, active, stop, markShown]);
+  React.useEffect(() => {
+    const tour = getPointingTour(pathname);
+    if (!tour || isActive || guideDialogOpen || shownTours.current.has(tour.id)) return;
+    try { if (window.localStorage.getItem(`eazytool_pointing_auto_v1:${tour.id}`) === "shown") return; } catch { /* The in-memory set still prevents repeated prompts. */ }
+    let interval: number | undefined;
+    const beginWhenReady = () => {
+      // Let loading, consent/preferences dialogs and active typing finish first.
+      // Only point at a real, enabled control; never perform its action.
+      if (document.hidden || document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
+      if (document.activeElement?.matches('input, textarea, select, [contenteditable="true"], [role="textbox"]')) return;
+      const target = visibleTarget(tour.steps[0].targets);
+      if (!target || target.matches(':disabled, [aria-disabled="true"]')) return;
+      if (interval !== undefined) window.clearInterval(interval);
+      start();
+    };
+    const delay = window.setTimeout(() => {
+      interval = window.setInterval(beginWhenReady, 400);
+      beginWhenReady();
+    }, 1000);
+    return () => { window.clearTimeout(delay); if (interval !== undefined) window.clearInterval(interval); };
+  }, [pathname, isActive, guideDialogOpen, start]);
   const move = React.useCallback((index: number) => { pendingLink.current = null; setActive(current => current ? { ...current, index: Math.max(0, Math.min(index, current.tour.steps.length - 1)) } : null); }, []);
   return <TourContext.Provider value={{ available, active: isActive, start, stop }}>{children}{active && <TourOverlay tour={active.tour} index={active.index} move={move} stop={stop} follow={path => { pendingLink.current = path; }} />}</TourContext.Provider>;
 }
@@ -159,7 +187,7 @@ function TourOverlay({ tour, index, move, stop, follow }: { tour: PointingTour; 
       {disabled && <p role="status" className="mt-3 text-xs leading-5 text-amber-200">This control is currently disabled. Complete its required fields or wait for setup before using it.</p>}
       {rect && <button type="button" className="mt-3 inline-flex min-h-9 items-center gap-2 text-xs font-medium text-cyan-200 underline underline-offset-4" onClick={focusTarget}><LocateFixed className="size-3.5" />Focus highlighted control</button>}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><Button size="sm" variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10" disabled={index === 0} onClick={() => move(index - 1)}><ArrowLeft className="size-3.5" />Back</Button>{index < tour.steps.length - 1 ? <Button size="sm" onClick={() => move(index + 1)}>{rect ? "Next step" : "Skip this step"}<ArrowRight className="size-3.5" /></Button> : <Button size="sm" onClick={stop}>Finish tour</Button>}</div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs"><button type="button" onClick={() => move(0)} className="min-h-8 text-slate-300 underline underline-offset-4">Start again</button><Link href={`/help/${tour.guideId}`} onClick={stop} className="min-h-8 content-center text-cyan-200 underline underline-offset-4">Read full guide</Link></div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs"><button type="button" onClick={() => move(0)} className="min-h-8 text-slate-300 underline underline-offset-4">Start again</button><button type="button" onClick={stop} className="min-h-8 text-slate-300 underline underline-offset-4">Skip guide</button><Link href={`/help/${tour.guideId}`} onClick={stop} className="min-h-8 content-center text-cyan-200 underline underline-offset-4">Read full guide</Link></div>
     </div>
   </div>, document.body);
 }
