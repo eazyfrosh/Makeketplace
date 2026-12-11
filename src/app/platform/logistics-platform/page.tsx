@@ -61,7 +61,7 @@ export default function LogisticsDashboardPage() {
                 </Button>
               )}
               <Button variant="outline" size="sm" asChild>
-                <Link href="/track-shipment">
+                <Link data-tour="shipment-track" href="/track-shipment">
                   <PackageSearch className="size-3.5" />
                   Public tracking
                 </Link>
@@ -83,7 +83,7 @@ export default function LogisticsDashboardPage() {
 
         <div className="flex flex-wrap gap-3">
           <Link
-            href="/platform/logistics-platform/shipments/new"
+            data-tour="shipment-create" href="/platform/logistics-platform/shipments/new"
             className="border-border/60 bg-card hover:border-primary/40 hover:shadow-md flex w-24 flex-col items-center gap-2 rounded-2xl border p-4 text-center transition-all"
           >
             <span className="bg-primary/10 text-primary flex size-11 items-center justify-center rounded-xl">
@@ -159,7 +159,7 @@ export default function LogisticsDashboardPage() {
               shipments.map((shipment) => {
                 const carrier = getCarrier(shipment.carrierCode);
                 return (
-                  <Link
+                  <Link data-tour="shipment-list"
                     key={shipment.id}
                     href={`/platform/logistics-platform/shipments/${shipment.id}`}
                     className="flex items-center gap-4 py-3 first:pt-0 last:pb-0"

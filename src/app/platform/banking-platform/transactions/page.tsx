@@ -55,7 +55,7 @@ export default function TransactionsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Transactions</h1><Button variant="outline" onClick={() => reload()} disabled={loading}><RefreshCw className="size-4" />Refresh transactions</Button></div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold tracking-tight">Transactions</h1><Button data-tour="banking-refresh" variant="outline" onClick={() => reload()} disabled={loading}><RefreshCw className="size-4" />Refresh transactions</Button></div>
       {data?.syncWarning && <p role="status" className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">{data.syncWarning}</p>}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

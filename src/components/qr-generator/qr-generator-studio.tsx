@@ -363,7 +363,7 @@ export function QrGeneratorStudio() {
             <h2 className="text-lg font-semibold">
               1. Choose what the QR code should do
             </h2>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div data-tour="qr-modes" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {MODES.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -401,12 +401,12 @@ export function QrGeneratorStudio() {
                 </p>
               </div>
             </div>
-            <EditorFields mode={mode} fields={fields} update={update} />
+            <div data-tour="qr-fields"><EditorFields mode={mode} fields={fields} update={update} /></div>
           </div>
 
           <div className="glass rounded-3xl p-6 sm:p-8">
             <h2 className="font-semibold">3. Customize your design</h2>
-            <div className="mt-5 grid gap-5 sm:grid-cols-3">
+            <div data-tour="qr-design" className="mt-5 grid gap-5 sm:grid-cols-3">
               <FormField label="QR color">
                 <Input
                   type="color"
@@ -450,7 +450,7 @@ export function QrGeneratorStudio() {
                 Scan it with another device to test it.
               </p>
             </div>
-            <div className="grid min-h-[390px] place-items-center bg-[radial-gradient(circle_at_center,hsl(var(--primary)/.09),transparent_65%)] p-8">
+            <div data-tour="qr-preview" className="grid min-h-[390px] place-items-center bg-[radial-gradient(circle_at_center,hsl(var(--primary)/.09),transparent_65%)] p-8">
               {dataUrl ? (
                 <div className="rounded-3xl bg-white p-5 shadow-xl">
                   <Image
@@ -471,7 +471,7 @@ export function QrGeneratorStudio() {
                 </div>
               )}
             </div>
-            <div className="space-y-3 border-t p-6">
+            <div data-tour="qr-download" className="space-y-3 border-t p-6">
               <Button
                 className="w-full"
                 disabled={!dataUrl}

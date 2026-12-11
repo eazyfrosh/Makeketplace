@@ -57,7 +57,7 @@ export default function BankingDashboardPage() {
               Here&apos;s what&apos;s happening with your money today.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" disabled={openingNovabank} onClick={handleOpenNovabank}>
+              <Button data-tour="banking-novabank" variant="outline" size="sm" disabled={openingNovabank} onClick={handleOpenNovabank}>
                 {openingNovabank ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
@@ -75,7 +75,7 @@ export default function BankingDashboardPage() {
                 </Button>
               )}
               <Button variant="outline" size="sm" asChild>
-                <Link href="/platform/banking-platform/settings">
+                <Link data-tour="banking-settings" href="/platform/banking-platform/settings">
                   <Settings className="size-3.5" />
                   Admin Setting
                 </Link>
@@ -151,7 +151,7 @@ export default function BankingDashboardPage() {
           <CardHeader className="flex-row items-center justify-between">
             <CardTitle>Recent transactions</CardTitle>
             <Button asChild variant="ghost" size="sm">
-              <Link href="/platform/banking-platform/transactions">
+              <Link data-tour="banking-transactions" href="/platform/banking-platform/transactions">
                 View all <ArrowRight className="size-3.5" />
               </Link>
             </Button>

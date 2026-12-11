@@ -49,7 +49,7 @@ export function BankingAuthGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (state === "authed") return <><div className="mx-auto flex max-w-6xl flex-wrap justify-end gap-2 px-4 pt-5 sm:px-6"><Button variant="outline" size="sm" onClick={() => { clearBankingSessionToken(); setState("sign-up"); }}>Create banking profile</Button><Button variant="outline" size="sm" onClick={() => { clearBankingSessionToken(); setState("sign-in"); }}>Switch profile / Log out of Banking</Button></div>{children}</>;
+  if (state === "authed") return <><div className="mx-auto flex max-w-6xl flex-wrap justify-end gap-2 px-4 pt-5 sm:px-6"><Button data-tour="banking-profiles" variant="outline" size="sm" onClick={() => { clearBankingSessionToken(); setState("sign-up"); }}>Create banking profile</Button><Button variant="outline" size="sm" onClick={() => { clearBankingSessionToken(); setState("sign-in"); }}>Switch profile / Log out of Banking</Button></div>{children}</>;
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-4 py-16">

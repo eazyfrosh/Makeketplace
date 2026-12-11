@@ -46,6 +46,7 @@ export function MobileTaskNav() {
             return (
               <Link
                 key={href}
+                data-tour={href === "/services" ? "mobile-services" : href === "/dashboard" || href === "/auth/login" ? "mobile-account" : undefined}
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(

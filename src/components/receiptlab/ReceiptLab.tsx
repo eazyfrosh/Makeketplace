@@ -2117,7 +2117,7 @@ function Editor({
         </div>
       </div>
       <div className="editor-grid">
-        <section className="panel form">
+        <section data-tour="receipt-fields" className="panel form">
           <div className="notice">
             <ShieldCheck />
             <span>
@@ -2141,7 +2141,7 @@ function Editor({
           </label>
           <label>
             Template
-            <select
+            <select data-tour="receipt-template"
               value={template.id}
               onChange={(e) =>
                 setTemplate(
@@ -2501,7 +2501,7 @@ function Editor({
               {field('note', 'Footer note')}
             </>
           )}
-          <div className="exports">
+          <div data-tour="receipt-export" className="exports">
             <button onClick={() => exp('png')}>
               <FileImage />
               Download PNG
@@ -2512,7 +2512,7 @@ function Editor({
             </button>
           </div>
         </section>
-        <section className="stage">
+        <section data-tour="receipt-preview" className="stage">
           <div className="stage-label">
             <span>Live preview</span>
             <span>100%</span>

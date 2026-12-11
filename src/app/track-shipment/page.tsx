@@ -35,11 +35,11 @@ export default function TrackShipmentPage() {
             <Input
               value={trackingNumber}
               onChange={(e) => setTrackingNumber(e.target.value.toUpperCase())}
-              placeholder="FDX832874928"
+              data-tour="tracking-code" placeholder="FDX832874928"
               className="uppercase tracking-widest"
             />
           </div>
-          <Button type="submit" size="lg" className="w-full">
+          <Button data-tour="tracking-search" type="submit" size="lg" className="w-full">
             <Search size={16} /> Track shipment
           </Button>
         </form>

@@ -43,7 +43,7 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
   return <section className="mb-6 rounded-2xl border border-black/10 p-5 dark:border-white/10" aria-label="Edit itinerary dates, times and amount">
     <h2 className="font-semibold">Itinerary dates, times and amount</h2>
     <p className="mt-1 text-sm text-foreground/65">Update departure, arrival and ticket amount before downloading or emailing your itinerary.</p>
-    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setAmount(String(booking.ticketPrice)); setRouteLabels(booking.flights.map((flight) => flight.itineraryRouteLabel ?? "")); setError(""); setEditing(true); }}>Edit dates, times and amount</Button> :
+    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setAmount(String(booking.ticketPrice)); setRouteLabels(booking.flights.map((flight) => flight.itineraryRouteLabel ?? "")); setError(""); setEditing(true); }} data-tour="flight-edit">Edit dates, times and amount</Button> :
       <form onSubmit={save} className="mt-4 space-y-5">
         <p className="text-sm text-foreground/65">Times are shown in your device&apos;s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Choose the correct arrival date for overnight flights.</p>
         <fieldset disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">

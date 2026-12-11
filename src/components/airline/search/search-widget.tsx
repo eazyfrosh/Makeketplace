@@ -217,7 +217,7 @@ export function SearchWidget({ compact = false }: { compact?: boolean }) {
             </label>
             <input
               type="date"
-              value={departureDate}
+              data-tour="flight-date" value={departureDate}
               min={todayISO()}
               onChange={(e) => setDepartureDate(e.target.value)}
               className="w-full rounded-xl border border-black/10 bg-white px-3.5 py-3 text-sm dark:border-white/15 dark:bg-white/5"
@@ -447,7 +447,7 @@ export function SearchWidget({ compact = false }: { compact?: boolean }) {
       <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto]">
         <PassengerCabinSelect passengers={passengers} cabin={cabin} onChange={(p, c) => { setPassengers(p); setCabin(c); }} />
         <div className="flex items-end">
-          <Button size="lg" className="w-full md:w-auto" onClick={submit}>
+          <Button data-tour="flight-search" size="lg" className="w-full md:w-auto" onClick={submit}>
             <Search size={18} />
             Search Flights
           </Button>

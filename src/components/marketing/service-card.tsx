@@ -86,7 +86,7 @@ export function ServiceCard({ service, index = 0 }: { service: Service; index?: 
         <div className="mt-auto border-t border-border/60 pt-4">
           <div className="grid w-full grid-cols-2 gap-2">
             <Button variant="secondary" size="sm" className="w-full px-2" asChild>
-              <Link href={primaryHref}>{isSupportTemplates ? "See templates" : "Learn more"}<ArrowRight className="size-3.5" /></Link>
+              <Link data-tour="service-learn" href={primaryHref}>{isSupportTemplates ? "See templates" : "Learn more"}<ArrowRight className="size-3.5" /></Link>
             </Button>
             {isSupportTemplates ? (
               <Button size="sm" className="w-full px-2" asChild>
@@ -103,7 +103,7 @@ export function ServiceCard({ service, index = 0 }: { service: Service; index?: 
               />
             )}
           </div>
-          {getWebsiteGuide(service.slug) && <Link href={`/help/${service.slug}`} className="mt-3 inline-flex min-h-10 items-center text-xs font-medium text-primary underline underline-offset-4">Step-by-step guide</Link>}
+          {getWebsiteGuide(service.slug) && <Link data-tour="service-guide" href={`/help/${service.slug}`} className="mt-3 inline-flex min-h-10 items-center text-xs font-medium text-primary underline underline-offset-4">Step-by-step guide</Link>}
         </div>
       </div>
     </motion.div>

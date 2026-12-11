@@ -395,7 +395,7 @@ export default function ShipmentDetailPage() {
         <div className="flex items-center gap-3">
           <CarrierLogo carrier={shipment.carrierCode} size={44} />
           <div>
-            <h1 className="text-2xl font-bold">{shipment.trackingNumber}</h1>
+            <h1 data-tour="shipment-overview" className="text-2xl font-bold">{shipment.trackingNumber}</h1>
             <p className="text-sm text-foreground/55">{carrier.name} · {SERVICE_LABELS[shipment.serviceType]}</p>
           </div>
         </div>
@@ -481,7 +481,7 @@ export default function ShipmentDetailPage() {
       <Card className="mt-6">
         <CardHeader><CardTitle>Add a tracking event</CardTitle></CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
+          <form data-tour="shipment-event" onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label>Status</Label>
               <Select {...register("status")}>
@@ -503,7 +503,7 @@ export default function ShipmentDetailPage() {
               <Textarea rows={2} {...register("notes")} />
             </div>
             <div className="sm:col-span-2 flex justify-end">
-              <Button type="submit" disabled={submitting} variant="carrier">
+              <Button data-tour="shipment-event-save" type="submit" disabled={submitting} variant="carrier">
                 <PlusCircle size={15} /> {submitting ? "Adding…" : "Add event"}
               </Button>
             </div>

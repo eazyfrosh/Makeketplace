@@ -50,7 +50,7 @@ export function AirportAutocomplete({ label, value, onChange, icon = "from", pla
   }, []);
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div data-tour={icon === "from" ? "flight-from" : "flight-to"} className="relative" ref={containerRef}>
       <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-foreground/65">
         {label}
       </label>

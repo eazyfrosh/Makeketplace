@@ -109,11 +109,11 @@ export function ServicesClient() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="What do you want to do?"
-            aria-label="Search services by task or name"
+            data-tour="service-search" aria-label="Search services by task or name"
             className="h-11 pl-9"
           />
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div data-tour="service-filters" className="flex flex-wrap gap-2">
           <button onClick={() => setActiveCategory("all")}>
             <Badge
               variant={activeCategory === "all" ? "default" : "outline"}

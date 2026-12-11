@@ -352,7 +352,7 @@ export function DownloadPdfButton({
   }
 
   return (
-    <Button variant="outline" onClick={downloadPdf} disabled={isDownloading} aria-busy={isDownloading}>
+    <Button data-tour="flight-download" variant="outline" onClick={downloadPdf} disabled={isDownloading} aria-busy={isDownloading}>
       {isDownloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {isDownloading ? "Preparing PDF…" : label}
     </Button>
   );

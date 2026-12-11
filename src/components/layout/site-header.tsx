@@ -62,27 +62,27 @@ export function SiteHeader() {
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
             {NAV_LINKS.map((link) => {
               const active = isActive(pathname, link.href);
-              return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={cn("rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground", active && "bg-accent text-foreground")}>{link.label}</Link>;
+              return <Link data-tour={link.href === "/services" ? "nav-services" : link.href === "/pricing" ? "nav-pricing" : undefined} key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={cn("rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground", active && "bg-accent text-foreground")}>{link.label}</Link>;
             })}
           </nav>
 
           <div className="flex items-center gap-1">
             {user && <div className="hidden xl:block"><WalletNavLink /></div>}
-            {user && <Button variant="secondary" size="sm" className="hidden md:inline-flex" asChild><Link href="/dashboard"><LayoutDashboard className="size-4" />My dashboard</Link></Button>}
+            {user && <Button variant="secondary" size="sm" className="hidden md:inline-flex" asChild><Link data-tour="nav-account" href="/dashboard"><LayoutDashboard className="size-4" />My dashboard</Link></Button>}
             <BeginnerGuide />
             <ThemeToggle />
             <div className="hidden sm:block">
               {user ? <DropdownMenu>
                 <DropdownMenuTrigger asChild><button className="ml-1 flex items-center gap-2 rounded-full pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="Open account menu"><Avatar className="size-8"><AvatarFallback>{user.name?.[0]?.toUpperCase() ?? "U"}</AvatarFallback></Avatar><span className="hidden max-w-24 truncate text-sm font-medium lg:block">{user.name?.split(" ")[0] ?? "Account"}</span></button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem asChild><Link href="/dashboard"><LayoutDashboard className="size-4" />Dashboard</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link data-tour="nav-account" href="/dashboard"><LayoutDashboard className="size-4" />Dashboard</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link href="/dashboard/affiliate"><HandCoins className="size-4" />Affiliate program</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link href="/dashboard/profile">Account settings</Link></DropdownMenuItem>
                   {user.role === "admin" && <DropdownMenuItem asChild><Link href="/admin">Admin area</Link></DropdownMenuItem>}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => logout()}>Log out</DropdownMenuItem>
                 </DropdownMenuContent>
-              </DropdownMenu> : <div className="ml-1 flex items-center gap-2"><Button variant="ghost" size="sm" asChild><Link href="/auth/login">Log in</Link></Button><Button size="sm" asChild><Link href="/auth/signup">Get started</Link></Button></div>}
+              </DropdownMenu> : <div className="ml-1 flex items-center gap-2"><Button variant="ghost" size="sm" asChild><Link data-tour="nav-account" href="/auth/login">Log in</Link></Button><Button size="sm" asChild><Link href="/auth/signup">Get started</Link></Button></div>}
             </div>
             <Button variant="ghost" size="icon" className="lg:hidden" aria-label={mobileOpen ? "Close menu" : "Open menu"} aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}>{mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}</Button>
           </div>
@@ -98,9 +98,9 @@ export function SiteHeader() {
           </div>
         </div>
         <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">More pages</p>
-        {NAV_LINKS.filter((link) => !["/services", "/domains"].includes(link.href)).map((link) => { const active = isActive(pathname, link.href); return <Link key={link.href} href={link.href} onClick={() => setMobileOpen(false)} aria-current={active ? "page" : undefined} className={cn("rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground", active && "bg-accent text-foreground")}>{link.label}</Link>; })}
+        {NAV_LINKS.filter((link) => !["/services", "/domains"].includes(link.href)).map((link) => { const active = isActive(pathname, link.href); return <Link data-tour={link.href === "/services" ? "nav-services" : link.href === "/pricing" ? "nav-pricing" : undefined} key={link.href} href={link.href} onClick={() => setMobileOpen(false)} aria-current={active ? "page" : undefined} className={cn("rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground", active && "bg-accent text-foreground")}>{link.label}</Link>; })}
         <div className="my-2 h-px bg-border" />
-        {user ? <><Link href="/dashboard" className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium"><LayoutDashboard className="size-4 text-primary" />Dashboard</Link><Link href="/wallet" className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium"><WalletCards className="size-4 text-primary" />Wallet</Link><Link href="/dashboard/affiliate" className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium"><HandCoins className="size-4 text-primary" />Affiliate program</Link><Link href="/dashboard/profile" className="rounded-xl px-3 py-3 text-sm font-medium">Account settings</Link><button onClick={() => logout()} className="rounded-xl px-3 py-3 text-left text-sm font-medium text-muted-foreground">Log out</button></> : <div className="flex gap-2 px-1 pt-1"><Button variant="secondary" size="sm" asChild className="flex-1"><Link href="/auth/login">Log in</Link></Button><Button size="sm" asChild className="flex-1"><Link href="/auth/signup">Get started</Link></Button></div>}
+        {user ? <><Link href="/dashboard" className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium"><LayoutDashboard className="size-4 text-primary" />Dashboard</Link><Link href="/wallet" className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium"><WalletCards className="size-4 text-primary" />Wallet</Link><Link href="/dashboard/affiliate" className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium"><HandCoins className="size-4 text-primary" />Affiliate program</Link><Link href="/dashboard/profile" className="rounded-xl px-3 py-3 text-sm font-medium">Account settings</Link><button onClick={() => logout()} className="rounded-xl px-3 py-3 text-left text-sm font-medium text-muted-foreground">Log out</button></> : <div className="flex gap-2 px-1 pt-1"><Button variant="secondary" size="sm" asChild className="flex-1"><Link data-tour="nav-account" href="/auth/login">Log in</Link></Button><Button size="sm" asChild className="flex-1"><Link href="/auth/signup">Get started</Link></Button></div>}
       </nav></motion.div>}
     </header>
   );

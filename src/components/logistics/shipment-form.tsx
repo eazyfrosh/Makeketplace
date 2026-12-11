@@ -112,7 +112,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
         <Link href="/platform/logistics-platform/chat-widgets" className="inline-flex items-center justify-center gap-2 rounded-xl border border-black/15 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"><MessageCircle className="size-4" />WhatsApp &amp; chat settings</Link>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+      <form data-tour="shipment-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <Card>
           <CardHeader>
             <CardTitle>Carrier &amp; service</CardTitle>
@@ -207,7 +207,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
               <Input {...register("description")} placeholder="Electronics, documents, apparel…" />
             </div>
             <div className="sm:col-span-4">
-              <Label>Package content image (optional)</Label>
+              <Label data-tour="shipment-package">Package content image (optional)</Label>
               <input type="hidden" {...register("contentImageUrl")} />
               <div className="mt-1.5 rounded-2xl border border-dashed border-foreground/20 p-4">
                 {contentImageUrl ? (
@@ -278,7 +278,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
           <Button type="button" variant="outline" size="lg" onClick={() => router.back()}>
             Cancel
           </Button>
-          <Button type="submit" size="lg" disabled={submitting || uploadingImage}>
+          <Button data-tour="shipment-save" type="submit" size="lg" disabled={submitting || uploadingImage}>
             {submitting ? "Saving…" : isEdit ? "Save changes" : "Create shipment"}
           </Button>
         </div>

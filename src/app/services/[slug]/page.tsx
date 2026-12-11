@@ -81,7 +81,7 @@ export default async function ServiceDetailPage({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="soft">{service.category}</Badge>
-                {service.comingSoon && <Badge className="border-amber-300/30 bg-amber-300/15 text-amber-700 dark:text-amber-200">Coming soon</Badge>}
+                {service.comingSoon && <Badge data-tour="service-status" className="border-amber-300/30 bg-amber-300/15 text-amber-700 dark:text-amber-200">Coming soon</Badge>}
               </div>
               <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
                 {service.name}
@@ -103,7 +103,7 @@ export default async function ServiceDetailPage({
               <div className="mt-8 flex flex-wrap gap-3">
                 {isSupportTemplates ? (
                   <Button size="lg" asChild>
-                    <Link href="/support-templates">Browse Templates</Link>
+                    <Link data-tour="support-browse" href="/support-templates">Browse Templates</Link>
                   </Button>
                 ) : isPremiumTemplates ? (
                   <BuyNowButton serviceSlug={service.slug} size="lg" fallbackHref="#templates" fallbackLabel="Open Website Builder" />
@@ -117,7 +117,7 @@ export default async function ServiceDetailPage({
                   />
                 )}
                 <WishlistButton slug={service.slug} />
-                {getWebsiteGuide(service.slug) && <Button size="lg" variant="outline" asChild><Link href={`/help/${service.slug}`}>How to use this service</Link></Button>}
+                {getWebsiteGuide(service.slug) && <Button size="lg" variant="outline" asChild><Link data-tour="service-guide-link" href={`/help/${service.slug}`}>How to use this service</Link></Button>}
               </div>
             </div>
 
@@ -160,7 +160,7 @@ export default async function ServiceDetailPage({
             ))}
           </div>
           <div className="rounded-3xl border bg-primary/[0.045] p-5 sm:p-6">
-            <h3 className="text-lg font-semibold">What you can do</h3>
+            <h3 data-tour="service-features" className="text-lg font-semibold">What you can do</h3>
             <ul className="mt-5 space-y-4">
               {service.features.map((feature) => (
                 <li key={feature} className="flex items-start gap-3 text-sm leading-6">

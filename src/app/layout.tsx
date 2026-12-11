@@ -15,6 +15,7 @@ import { SubscriptionInvite } from "@/components/support/subscription-invite";
 import { MobileTaskNav } from "@/components/layout/mobile-task-nav";
 import { AnalyticsConsent } from "@/components/analytics/analytics-consent";
 import { PageGuide } from "@/components/guides/page-guide";
+import { PointingTourProvider } from "@/components/guides/pointing-tour-provider";
 
 import "./globals.css";
 
@@ -91,6 +92,7 @@ export default function RootLayout({
         >
           <AuthProvider>
             <SubscriptionProvider>
+            <PointingTourProvider>
             <RefCapture />
             <div className="relative flex min-h-screen flex-col">
               <SiteHeader />
@@ -111,6 +113,7 @@ export default function RootLayout({
                 },
               }}
             />
+            </PointingTourProvider>
             </SubscriptionProvider>
           </AuthProvider>
         </ThemeProvider>

@@ -90,7 +90,7 @@ export default function WebsiteBuilderPage() {
             Fill in your business details and see your site update live. More template designs are coming soon.
           </p>
         </div>
-        <Button onClick={handleSave} disabled={saving}>
+        <Button data-tour="website-save" onClick={handleSave} disabled={saving}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
           {saving ? "Saving…" : "Save"}
         </Button>

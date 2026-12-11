@@ -109,7 +109,7 @@ export default function AffiliateDashboardPage() {
             Get your own referral link and earn a commission on every purchase made by someone you refer to
             EazyTool.
           </p>
-          <Button className="mt-8" onClick={handleJoin} disabled={joining}>
+          <Button data-tour="affiliate-join" className="mt-8" onClick={handleJoin} disabled={joining}>
             {joining ? "Joining…" : "Get my referral link"}
           </Button>
         </div>
@@ -131,7 +131,7 @@ export default function AffiliateDashboardPage() {
 
       <div className="glass mt-8 flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center">
         <Input readOnly value={referralLink} className="font-mono text-sm" />
-        <Button variant="secondary" onClick={copyLink} className="shrink-0">
+        <Button data-tour="affiliate-copy" variant="secondary" onClick={copyLink} className="shrink-0">
           <Copy className="size-4" /> Copy link
         </Button>
       </div>
@@ -160,7 +160,7 @@ export default function AffiliateDashboardPage() {
       </div>
 
       <div className="mt-8 flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Commissions</h2>
+        <h2 data-tour="affiliate-commissions" className="text-xl font-semibold">Commissions</h2>
         <Button
           variant="secondary"
           size="sm"

@@ -23,7 +23,7 @@ export function FlightCard({ flight, selected, onSelect }: FlightCardProps) {
   const destinationAirport = findAirport(last.destinationCode);
 
   return (
-    <div
+    <div data-tour="flight-result"
       className={`rounded-2xl border bg-white p-5 transition dark:bg-white/[0.03] ${
         selected
           ? "border-brand-500 ring-2 ring-brand-500/25"
