@@ -87,6 +87,8 @@ export interface BankCard {
 
 /** Server-side only — never returned by any GET route. */
 export interface BankingProfile {
+  photoURL?: string;
+  photoUpdatedAt?: string;
   /** EazyTool owner of this separate banking login. Absent on legacy profiles. */
   ownerUserId?: string;
   userId: string;

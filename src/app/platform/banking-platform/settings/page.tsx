@@ -6,7 +6,8 @@ import { CreditCard, KeyRound, Loader2, Plus, ReceiptText, Snowflake, Sparkles, 
 import { toast } from "sonner";
 
 import { useBankingAccount } from "@/lib/banking/use-account";
-import { adjustOwnBalance, createBankingAccount, setAccountStatus, setPin, updateOwnProfile } from "@/lib/banking/client";
+import { adjustOwnBalance, createBankingAccount, setAccountStatus, setPin, updateOwnProfile, updateBankingPhoto } from "@/lib/banking/client";
+import { ProfilePhotoUpload } from "@/components/banking/profile-photo-upload";
 import { maskAccountNumber } from "@/lib/banking/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -180,6 +181,14 @@ export default function BankingSettingsPage() {
                 <CardTitle className="text-base">Profile</CardTitle>
               </CardHeader>
               <CardContent>
+                <div className="mb-5">
+                  <ProfilePhotoUpload photoURL={data.profile.photoURL} name={`${data.profile.firstName ?? ""} ${data.profile.lastName ?? ""}`.trim()} onSave={async file => {
+                    const result = await updateBankingPhoto(file);
+                    if (result.novaBankSynced) toast.success(file ? "Picture updated on EazyTool and NovaBank." : "Profile picture removed.");
+                    else toast.warning(result.syncWarning ?? "Picture saved. NovaBank synchronization is pending.");
+                    await reload();
+                  }} />
+                </div>
                 <form onSubmit={handleSaveProfile} className="flex flex-col gap-3">
                   <div className="grid grid-cols-2 gap-3">
                     <div>

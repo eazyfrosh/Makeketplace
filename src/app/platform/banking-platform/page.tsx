@@ -80,6 +80,7 @@ export default function BankingDashboardPage() {
                   Admin Setting
                 </Link>
               </Button>
+              <Button variant="outline" size="sm" asChild><Link href="/platform/banking-platform/settings">Profile picture</Link></Button>
             </div>
           </div>
           {data && (

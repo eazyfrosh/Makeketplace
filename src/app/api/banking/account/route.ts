@@ -32,6 +32,7 @@ export async function GET(request: Request) {
   // The operation is idempotent: NovaBank overwrites the mirrored balance
   // and transaction documents using stable identifiers.
   const sync = await syncUserToNovaBank(caller.uid);
+  const syncedProfile = await getBankingProfile(caller.uid);
   const [account, allAccounts, transactions] = await Promise.all([getAccountForUser(caller.uid), getAccountsForUser(caller.uid), getTransactionsForUser(caller.uid)]);
   const accounts = allAccounts.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.createdAt.localeCompare(b.createdAt));
 
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
     card: { ...card, cardNumber: undefined, cvv: undefined, pin: undefined },
     transactions: transactions.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     hasPin: Boolean(profile?.transactionPin),
-    profile: { email: profile.email, firstName: profile.firstName, lastName: profile.lastName },
+    profile: { email: profile.email, firstName: profile.firstName, lastName: profile.lastName, photoURL: syncedProfile?.photoURL ?? "" },
     novaBankSynced: sync.ok,
     syncWarning: sync.ok ? null : sync.error,
   });

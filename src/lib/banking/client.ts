@@ -70,7 +70,7 @@ export function getAccount(): Promise<{
   card: RedactedCard;
   transactions: Transaction[];
   hasPin: boolean;
-  profile: { email: string | null; firstName: string | null; lastName: string | null };
+  profile: { email: string | null; firstName: string | null; lastName: string | null; photoURL?: string };
   novaBankSynced: boolean;
   syncWarning: string | null;
 }> {
@@ -86,6 +86,21 @@ export function updateOwnProfile(input: {
   lastName: string;
 }): Promise<{ firstName: string; lastName: string }> {
   return api("/api/banking/profile", { method: "PATCH", body: JSON.stringify(input) });
+}
+
+export async function updateBankingPhoto(file: File | null): Promise<{ photoURL: string; novaBankSynced: boolean; syncWarning: string | null }> {
+  const headers = await getAuthHeaders();
+  const token = getBankingSessionToken();
+  const form = new FormData();
+  if (file) form.set("file", file);
+  const response = await fetch("/api/banking/profile/photo", {
+    method: file ? "POST" : "DELETE",
+    headers: { ...headers, ...(token ? { "x-banking-session": token } : {}) },
+    ...(file ? { body: form } : {}),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error ?? "Your picture could not be saved. Please try again.");
+  return result;
 }
 
 export function setPin(pin: string, currentPin?: string): Promise<{ ok: true }> {

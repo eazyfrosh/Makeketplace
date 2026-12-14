@@ -82,7 +82,7 @@ test("Firestore imports ledger and balance atomically and deduplicates concurren
 test("connector imports an original transfer, then sends edits back with the original NovaBank IDs", async () => {
   const store = await fixture();
   const calls = [];
-  const service = load("../src/lib/banking/novabank-sync.ts", { "@/lib/banking/store": { ...store, getBankingProfile: async () => ({ ownerUserId: "owner", userId: "bank_demo", email: "demo@example.test", firstName: "Demo", lastName: "User" }), repairStarterBankingData: async () => {} } }, {
+  const service = load("../src/lib/banking/novabank-sync.ts", { "@/lib/banking/profile-photo": { parseProfilePhoto: value => value }, "@/lib/banking/store": { ...store, getBankingProfile: async () => ({ ownerUserId: "owner", userId: "bank_demo", email: "demo@example.test", firstName: "Demo", lastName: "User" }), repairStarterBankingData: async () => {} } }, {
     process: { env: { NOVABANK_SSO_SHARED_SECRET: "test-only-secret" } }, AbortSignal, console: { error() {} }, fetch: async (_url, init) => {
       const body = JSON.parse(init.body); calls.push(body);
       const acknowledged = body.transactions.some(tx => tx.novaBankTransactionId === transfer.id);

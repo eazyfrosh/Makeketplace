@@ -319,6 +319,22 @@ export async function setBankingProfile(profile: BankingProfile): Promise<void> 
   demoStore().profiles.set(profile.userId, profile);
 }
 
+/** Only update the photo fields; keep concurrent identity/credential edits intact. */
+export async function saveBankingProfilePhoto(userId: string, photo: { photoURL: string; photoUpdatedAt: string }) {
+  if (adminDb) {
+    const ref = adminDb.collection(PROFILES).doc(userId);
+    await adminDb.runTransaction(async (tx) => {
+      const current = (await tx.get(ref)).data() as BankingProfile | undefined;
+      if (!current) throw new Error("Banking profile not found.");
+      if (!current.photoUpdatedAt || photo.photoUpdatedAt > current.photoUpdatedAt) tx.update(ref, photo);
+    });
+    return;
+  }
+  const current = demoStore().profiles.get(userId);
+  if (!current) throw new Error("Banking profile not found.");
+  if (!current.photoUpdatedAt || photo.photoUpdatedAt > current.photoUpdatedAt) demoStore().profiles.set(userId, { ...current, ...photo });
+}
+
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 5;
 

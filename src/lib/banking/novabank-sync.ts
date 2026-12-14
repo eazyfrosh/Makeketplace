@@ -1,6 +1,7 @@
 import "server-only";
 
-import { getAccountForUser, getBankingProfile, getTransactionsForUser, importNovaBankLedger, repairStarterBankingData } from "@/lib/banking/store";
+import { getAccountForUser, getBankingProfile, getTransactionsForUser, importNovaBankLedger, repairStarterBankingData, saveBankingProfilePhoto } from "@/lib/banking/store";
+import { parseProfilePhoto } from "@/lib/banking/profile-photo";
 import type { TransactionType } from "@/lib/banking/types";
 
 const NOVABANK_APP_URL = "https://novabankofficial.app";
@@ -52,6 +53,7 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
         email: profile.email,
         firstName: profile.firstName,
         lastName: profile.lastName,
+        ...(profile.photoUpdatedAt ? { profilePhoto: { photoURL: profile.photoURL ?? "", photoUpdatedAt: profile.photoUpdatedAt } } : {}),
         balance: account.balance,
         transactions: transactions.map((transaction) => ({
           id: transaction.id,
@@ -75,13 +77,18 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
         })),
       }),
     });
-    const data = (await response.json().catch(() => ({}))) as { token?: string; ledgerSyncVersion?: number; nativeLedger?: unknown };
+    const data = (await response.json().catch(() => ({}))) as { token?: string; ledgerSyncVersion?: number; nativeLedger?: unknown; profilePhoto?: unknown };
     if (!response.ok || !data.token || data.ledgerSyncVersion !== 2 || !data.nativeLedger) {
       console.error("[banking/novabank-sync] provision failed", { status: response.status });
       return { ok: false, error: "NovaBank could not synchronize this account. Please refresh and try again." };
     }
     if (profile.ownerUserId && (data.nativeLedger as { userId?: unknown }).userId !== `eazytool_${profile.userId}`) throw new Error("NovaBank profile identity mismatch.");
     await importNovaBankLedger(userId, account.id, data.nativeLedger);
+    const photo = parseProfilePhoto(data.profilePhoto);
+    if (profile.photoUpdatedAt && (!photo || photo.photoUpdatedAt < profile.photoUpdatedAt)) {
+      return { ok: false, error: "Your picture is saved in EazyTool. NovaBank must be updated before photo synchronization can finish." };
+    }
+    if (photo) await saveBankingProfilePhoto(userId, photo);
     return { ok: true, token: data.token };
   } catch (error) {
     console.error("[banking/novabank-sync] request failed", { code: error instanceof Error ? error.name : "UNKNOWN" });

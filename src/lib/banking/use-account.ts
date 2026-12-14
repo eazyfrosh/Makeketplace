@@ -11,7 +11,7 @@ interface AccountState {
   card: RedactedCard;
   transactions: Transaction[];
   hasPin: boolean;
-  profile: { email: string | null; firstName: string | null; lastName: string | null };
+  profile: { email: string | null; firstName: string | null; lastName: string | null; photoURL?: string };
   novaBankSynced: boolean;
   syncWarning: string | null;
 }
