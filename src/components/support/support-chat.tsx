@@ -16,7 +16,7 @@ export function SupportChat({ telegramUrl }: { telegramUrl: string }) {
   const setOpen = setSupportChatOpen;
   const [chatting, setChatting] = useState(false);
   return <Dialog open={open} onOpenChange={value => { setOpen(value); if (!value) setChatting(false); }}>
-    <DialogTrigger asChild><button aria-label="Open support: live chat or Telegram" className="fixed bottom-20 right-4 z-[70] flex min-h-14 items-center gap-2 rounded-full bg-sky-600 px-4 text-white shadow-xl shadow-sky-950/20 transition hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:bottom-6 sm:right-6"><MessageCircle className="size-6" /><span className="text-sm font-semibold">Need help?</span></button></DialogTrigger>
+    <DialogTrigger asChild><button aria-label="Open support: live chat or Telegram" className="support-chat-launcher fixed bottom-20 right-4 z-[70] flex min-h-14 items-center gap-2 rounded-full bg-sky-600 px-4 text-white shadow-xl shadow-sky-950/20 transition hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 sm:bottom-6 sm:right-6"><MessageCircle className="size-6" /><span className="text-sm font-semibold">Need help?</span></button></DialogTrigger>
     <DialogContent style={{ background: "var(--background)" }} className="z-[80] flex max-h-[85dvh] w-[calc(100%-2rem)] flex-col border p-5 sm:max-w-sm">
       <DialogTitle>{chatting ? "Chat with EazyTool" : "How can we help?"}</DialogTitle>
       <DialogDescription>{chatting ? "Send a message. Our team will reply here when available." : "Choose where you’d like to talk to our support team."}</DialogDescription>

@@ -38,7 +38,7 @@ export function MobileTaskNav() {
       <div className="h-20 lg:hidden" aria-hidden="true" />
       <nav
         aria-label="Quick navigation"
-        className="fixed inset-x-3 bottom-3 z-[65] rounded-2xl border border-white/10 bg-background/90 p-1.5 shadow-[0_18px_60px_-20px_rgba(0,0,0,.65)] backdrop-blur-xl lg:hidden"
+        className="mobile-task-nav fixed inset-x-3 bottom-3 z-[65] rounded-2xl border border-white/10 bg-background/90 p-1.5 shadow-[0_18px_60px_-20px_rgba(0,0,0,.65)] backdrop-blur-xl lg:hidden"
       >
         <div className={cn("grid", items.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
           {items.map(({ href, label, icon: Icon, exact }) => {

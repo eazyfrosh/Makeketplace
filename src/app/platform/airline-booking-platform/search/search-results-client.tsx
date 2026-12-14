@@ -8,6 +8,7 @@ import { generateFlights } from "@/lib/airline/data/flights";
 import { findAirport } from "@/lib/airline/data/airports";
 import type { CabinClass, Flight, PassengerCounts, TripType } from "@/lib/airline/types";
 import { FlightCard } from "@/components/airline/results/flight-card";
+import { BookingActionBar } from "@/components/airline/results/booking-action-bar";
 import { FiltersSidebar, matchesFilters, type FiltersState } from "@/components/airline/results/filters-sidebar";
 import { SortBar, type SortKey } from "@/components/airline/results/sort-bar";
 import { FlightCardSkeleton } from "@/components/airline/ui/skeleton";
@@ -316,7 +317,7 @@ export function SearchResultsClient() {
             </div>
           </details>
 
-          <div className="space-y-4 pb-28">
+          <div className="space-y-4 pb-6">
             {loading ? (
               Array.from({ length: 5 }).map((_, i) => <FlightCardSkeleton key={i} />)
             ) : filteredFlights.length === 0 ? (
@@ -345,17 +346,17 @@ export function SearchResultsClient() {
       </div>
 
       {allLegsSelected && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 p-4 backdrop-blur dark:border-white/10 dark:bg-neutral-900/95">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div>
+        <BookingActionBar>
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 min-[400px]:flex-row min-[400px]:items-center min-[400px]:justify-between sm:px-6 lg:px-8">
+            <div className="flex items-center justify-between gap-3 min-[400px]:block">
               <p className="text-xs text-foreground/65">Total for all passengers</p>
               <p className="text-xl font-bold text-brand-700 dark:text-brand-400">{formatCurrency(totalPrice)}</p>
             </div>
-            <Button size="lg" onClick={() => router.push("/platform/airline-booking-platform/booking/passengers")}>
-              Continue to booking <ArrowRight size={17} />
+            <Button size="lg" className="min-h-12 shrink-0 text-sm sm:text-base" onClick={() => router.push("/platform/airline-booking-platform/booking/passengers")}>
+              Continue to booking <ArrowRight size={17} aria-hidden="true" />
             </Button>
           </div>
-        </div>
+        </BookingActionBar>
       )}
     </div>
   );

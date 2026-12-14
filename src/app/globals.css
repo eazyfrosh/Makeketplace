@@ -359,6 +359,45 @@
   .email-designer-workspace > section:last-child td:nth-child(5)::before { content: "Date"; }
 }
 
+/* Keep the flight selection action clear of the shared mobile navigation and
+   floating controls. Its measured height also supports wrapped/zoomed text. */
+:root:has([data-flight-booking-action]) {
+  --flight-booking-bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  --flight-booking-controls-bottom: calc(var(--flight-booking-bottom) + var(--flight-booking-action-height, 8rem) + 0.75rem);
+}
+
+.flight-booking-action {
+  bottom: var(--flight-booking-bottom);
+}
+
+.flight-booking-space {
+  height: calc(var(--flight-booking-bottom) + var(--flight-booking-action-height, 8rem));
+}
+
+:root:has([data-flight-booking-action]) .mobile-task-nav {
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+:root:has([data-flight-booking-action]) :is(.cookie-preferences-launcher, .support-chat-launcher, .service-contact-launchers, .service-contact-frame) {
+  bottom: var(--flight-booking-controls-bottom);
+}
+
+:root:has([data-flight-booking-action]) .service-contact-frame {
+  max-height: calc(100dvh - var(--flight-booking-controls-bottom) - 6rem);
+}
+
+@media (max-width: 399px) {
+  :root:has([data-flight-booking-action]) .support-chat-launcher span {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root:has([data-flight-booking-action]) {
+    --flight-booking-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
 /* Homepage-specific art direction: editorial contrast over the shared system. */
 .home-display {
   font-family: var(--font-geist-sans), sans-serif;
