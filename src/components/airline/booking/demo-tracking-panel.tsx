@@ -31,7 +31,7 @@ export function DemoTrackingPanel({ booking }: { booking: BookingStatusSummary }
         <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10"><Plane size={22} /></span><div><p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-sky-200">Journey overview</p><h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Flight tracking</h2></div></div>
         <span className="rounded-full border border-amber-200/35 bg-amber-200/15 px-3 py-1.5 text-xs font-semibold text-amber-100">Sample tracking</span>
       </div>
-      <p className="mt-4 text-xs leading-relaxed text-sky-100/80">An editable itinerary preview, not a live aircraft feed.</p>
+      <p className="mt-4 text-xs leading-relaxed text-sky-100/80">An editable sample itinerary. No airline reservation has been made, and no live aircraft feed is connected.</p>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm">
         <div className="min-w-0"><p className="font-semibold">{segment.airline.name} · {segment.flightNumber}</p><p className="mt-1 text-xs text-sky-100/65">{cabinLabel(flight.cabin)}</p></div>
         <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold"><span className={`size-1.5 rounded-full ${tracking?.status === 'cancelled' ? 'bg-rose-300' : tracking?.status === 'delayed' ? 'bg-amber-300' : 'bg-sky-300'}`} />{status}</span>

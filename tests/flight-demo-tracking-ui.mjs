@@ -102,7 +102,7 @@ try {
   await publicPage.getByRole('region', { name: 'Flight tracking', exact: true }).getByText('Demo Airways · DE101', { exact: true }).waitFor();
   assert.ok(upstreamCalls > 0);
   await publicPage.getByText('Sample tracking', { exact: true }).waitFor();
-  await publicPage.getByText('An editable itinerary preview, not a live aircraft feed.', { exact: true }).waitFor();
+  await publicPage.getByText('An editable sample itinerary. No airline reservation has been made, and no live aircraft feed is connected.', { exact: true }).waitFor();
   assert.equal(await publicPage.getByRole('progressbar', { name: 'Route progress' }).getAttribute('aria-valuenow'), '45');
   assert.equal(await publicPage.locator('iframe').count(), 0);
   for (const width of [320, 390, 1440]) {

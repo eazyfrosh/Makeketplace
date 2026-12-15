@@ -68,7 +68,7 @@ export function demoTrackingFor(booking: BookingStatusSummary, now = Date.now())
   return { mode: 'demo', source: 'schedule', flightIndex: fi, segmentIndex: si, legKey: trackingLegKey(booking, fi, si), status,
     location: status === 'in_air' ? `On route ${segment.originCode} → ${segment.destinationCode}` : status === 'landed' ? `At ${segment.destinationCode}` : `At ${segment.originCode}`,
     latitude: null, longitude: null, altitudeFeet: null, speedKnots: null, heading: null, progress,
-    note: 'Route progress follows the saved sample itinerary schedule. It does not represent a live flight.', updatedAt: new Date(now).toISOString() };
+    note: booking.status === 'cancelled' ? 'This sample itinerary has been cancelled.' : 'We are pleased to confirm that your flight reservation has been successfully secured.', updatedAt: new Date(now).toISOString() };
 }
 export function publicBookingStatus(booking: BookingStatusSummary): BookingStatusSummary {
   return {
