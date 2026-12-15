@@ -1,6 +1,6 @@
 # Banking profile pictures
 
-Customers can upload, preview, replace or remove a picture from EazyTool's Banking Platform → Profile picture (also available in Admin Setting → Profile). NovaBank users can do the same from the avatar menu → Profile. Pictures appear in NovaBank's existing dashboard avatar.
+Customers can upload, preview, replace or remove a picture from EazyTool's Banking Platform → Admin Setting → Profile. NovaBank users can do the same from the avatar menu → Profile. Pictures appear in NovaBank's existing dashboard avatar.
 
 The upload is authenticated against the active owned banking profile on EazyTool and a verified Firebase ID token on NovaBank. Neither route accepts a target account ID. JPG, PNG and WebP files up to 2 MB are decoded on the server, cropped to a 256 × 256 JPEG, and re-encoded without metadata. Unsupported, animated, corrupt and oversized images are rejected.
 
