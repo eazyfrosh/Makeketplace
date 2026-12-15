@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { randomUUID } from 'node:crypto';
 import * as zod from 'zod';
+import { BlobAccessError, BlobError, BlobStoreNotFoundError } from '@vercel/blob';
 import ts from 'typescript';
 
 export function loadLogisticsModule(path, dependencies = {}, globals = {}) {
@@ -39,13 +40,11 @@ export function createLogisticsHarness(options = {}) {
   const types = loadLogisticsModule('src/lib/logistics/types.ts');
   const validation = loadLogisticsModule('src/lib/logistics/validation.ts', { zod, '@/lib/logistics/types': types });
   const policy = loadLogisticsModule('src/lib/logistics/image-policy.ts');
-  class BlobAccessError extends Error {}
-  class BlobStoreNotFoundError extends Error {}
-  const blob = { BlobAccessError, BlobStoreNotFoundError, put: async (pathname, file, options) => {
+  const blob = { BlobAccessError, BlobError, BlobStoreNotFoundError, put: options.blobPut ?? (async (pathname, file, options) => {
     if (state.uploadFailure) throw state.uploadFailure;
     const upload = { pathname, file, options, url: 'https://fixture.public.blob.vercel-storage.com/' + pathname };
     uploads.push(upload); return { url: upload.url };
-  } };
+  }) };
   const auth = { verifyCaller: async () => state.authenticated ? state.caller : null };
   const uploadRoute = loadLogisticsModule('src/app/api/logistics/content-image/route.ts', {
     'node:crypto': { randomUUID }, '@vercel/blob': blob, 'next/server': { NextResponse: Response },
@@ -67,5 +66,5 @@ export function createLogisticsHarness(options = {}) {
     '@/lib/logistics/tracking-event-templates': { TRACKING_EVENT_DESCRIPTION_TEMPLATES: {} },
     '@/lib/logistics/validation': validation,
   }, globals);
-  return { state, records, events, uploads, syncs, diagnostics, lookups, uploadRoute, shipmentRoute, policy, BlobAccessError, BlobStoreNotFoundError };
+  return { state, records, events, uploads, syncs, diagnostics, lookups, uploadRoute, shipmentRoute, policy, BlobAccessError, BlobError, BlobStoreNotFoundError };
 }

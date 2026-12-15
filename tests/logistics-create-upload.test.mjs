@@ -80,8 +80,11 @@ test('managed Blob identity works without a legacy token and is left to the SDK'
   assert.ok(!JSON.stringify(h.diagnostics).includes('fictional-managed-identity'));
   for (const options of [{ oidcStoreConfigured: true }, { oidcIdentityConfigured: true }]) {
     const incomplete = createLogisticsHarness({ storageConfigured: false, ...options });
+    // A configured store reaches the SDK, which must still reject missing identity.
+    incomplete.state.uploadFailure = new incomplete.BlobError('No blob credentials found.');
     assert.equal((await incomplete.uploadRoute.POST(uploadRequest())).status, 503);
     assert.equal(incomplete.uploads.length, 0);
+    assert.ok(!JSON.stringify(incomplete.diagnostics).includes('No blob credentials found.'));
   }
 });
 

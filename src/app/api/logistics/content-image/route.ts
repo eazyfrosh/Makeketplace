@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { BlobAccessError, BlobStoreNotFoundError, put } from "@vercel/blob";
+import { BlobAccessError, BlobError, BlobStoreNotFoundError, put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 
 import { checkLogisticsWriteAccess } from "@/lib/logistics/access";
@@ -30,10 +30,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "This picture is too large to upload. Choose it again to prepare a smaller copy.", code: "PACKAGE_IMAGE_TOO_LARGE" }, { status: 413 });
   }
   const hasLegacyToken = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
-  const hasManagedIdentity = Boolean(process.env.BLOB_STORE_ID?.trim() && process.env.VERCEL_OIDC_TOKEN?.trim());
-  // The SDK chooses and refreshes managed credentials; never copy a runtime
-  // identity token into options, storage, responses or logs.
-  if (!hasLegacyToken && !hasManagedIdentity) {
+  const hasManagedStore = Boolean(process.env.BLOB_STORE_ID?.trim());
+  // Vercel can provide identity through request context, without an env token.
+  // Let the SDK resolve/refresh it and enforce authorization. Never inspect
+  // client headers or copy a runtime token into options, responses or logs.
+  if (!hasLegacyToken && !hasManagedStore) {
     console.error("[logistics/content-image] Blob storage is not configured");
     return NextResponse.json({ error: "Package image uploads are temporarily unavailable. You can still create the shipment without a picture.", code: "PACKAGE_IMAGE_STORAGE_UNAVAILABLE" }, { status: 503 });
   }
@@ -46,8 +47,9 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({ url: blob.url });
   } catch (error) {
-    const unavailable = error instanceof BlobAccessError || error instanceof BlobStoreNotFoundError;
-    console.error("[logistics/content-image] upload failed", { reason: unavailable ? "blob_store_access_rejected" : "blob_upload_failed" });
+    const missingIdentity = error instanceof BlobError && error.message.startsWith("Vercel Blob: No blob credentials found.");
+    const unavailable = missingIdentity || error instanceof BlobAccessError || error instanceof BlobStoreNotFoundError;
+    console.error("[logistics/content-image] upload failed", { reason: missingIdentity ? "blob_identity_unavailable" : unavailable ? "blob_store_access_rejected" : "blob_upload_failed" });
     return NextResponse.json({ error: unavailable ? "Package image uploads are temporarily unavailable. You can still create the shipment without a picture." : "The package image could not be uploaded. Please try again.", code: unavailable ? "PACKAGE_IMAGE_STORAGE_UNAVAILABLE" : "PACKAGE_IMAGE_UPLOAD_FAILED" }, { status: 503 });
   }
 }
