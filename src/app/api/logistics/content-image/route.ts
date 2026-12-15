@@ -29,7 +29,11 @@ export async function POST(request: Request) {
   if (file.size <= 0 || file.size > SHIPMENT_IMAGE_MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: "This picture is too large to upload. Choose it again to prepare a smaller copy.", code: "PACKAGE_IMAGE_TOO_LARGE" }, { status: 413 });
   }
-  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+  const hasLegacyToken = Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+  const hasManagedIdentity = Boolean(process.env.BLOB_STORE_ID?.trim() && process.env.VERCEL_OIDC_TOKEN?.trim());
+  // The SDK chooses and refreshes managed credentials; never copy a runtime
+  // identity token into options, storage, responses or logs.
+  if (!hasLegacyToken && !hasManagedIdentity) {
     console.error("[logistics/content-image] Blob storage is not configured");
     return NextResponse.json({ error: "Package image uploads are temporarily unavailable. You can still create the shipment without a picture.", code: "PACKAGE_IMAGE_STORAGE_UNAVAILABLE" }, { status: 503 });
   }

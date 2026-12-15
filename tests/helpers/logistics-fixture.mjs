@@ -22,9 +22,13 @@ export function createLogisticsHarness(options = {}) {
   const state = { authenticated: true, caller: { uid: 'member-1', email: 'member@example.test', role: 'customer' },
     license: null, subscription: { id: 'sub-1', planId: 'all-access', status: 'active', expiresAt: '2099-01-01', billingCycle: 'monthly' },
     plan: { id: 'all-access', name: 'All Access', includedTools: ['*'] }, lookupFailure: false,
-    storageConfigured: true, uploadFailure: null, ...options };
+    storageConfigured: true, oidcStoreConfigured: false, oidcIdentityConfigured: false, uploadFailure: null, ...options };
   const records = [], events = [], uploads = [], syncs = [], diagnostics = [], lookups = [];
-  const globals = { console: { error: (...args) => diagnostics.push(args) }, process: { env: { get BLOB_READ_WRITE_TOKEN() { return state.storageConfigured ? 'fictional-test-token' : ''; } } } };
+  const globals = { console: { error: (...args) => diagnostics.push(args) }, process: { env: {
+    get BLOB_READ_WRITE_TOKEN() { return state.storageConfigured ? 'fictional-test-token' : ''; },
+    get BLOB_STORE_ID() { return state.oidcStoreConfigured ? 'store_fixture' : ''; },
+    get VERCEL_OIDC_TOKEN() { return state.oidcIdentityConfigured ? 'fictional-managed-identity' : ''; },
+  } } };
   const service = loadLogisticsModule('src/lib/licensing/service-access.ts', {
     'server-only': {},
     '@/lib/licensing/store': { getLicenseForUserAndService: async (uid, slug) => { lookups.push(['license', uid, slug]); if (state.lookupFailure) throw Error('private-backend-diagnostic'); return state.license; } },

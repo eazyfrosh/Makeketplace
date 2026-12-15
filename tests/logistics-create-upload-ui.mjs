@@ -8,7 +8,7 @@ import { createLogisticsHarness } from './helpers/logistics-fixture.mjs';
 const base = process.env.EAZYTOOL_TEST_URL ?? 'http://127.0.0.1:3112';
 assert.ok(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
 const out = path.resolve('../output/logistics-create-upload'); await mkdir(out, { recursive: true });
-const h = createLogisticsHarness(); h.state.caller.uid = 'shipment-demo';
+const h = createLogisticsHarness({ storageConfigured: false, oidcStoreConfigured: true, oidcIdentityConfigured: true }); h.state.caller.uid = 'shipment-demo';
 const small = await sharp({ create: { width: 240, height: 160, channels: 3, background: '#3366cc' } }).png().toBuffer();
 const large = Buffer.concat([small, Buffer.alloc(Math.floor(4.7 * 1024 * 1024) - small.length)]);
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -59,13 +59,13 @@ try {
   assert.equal(postedImages[0].size, small.length);
   console.log('PASS Active subscriber uploads a small photo without a legacy license');
 
-  h.state.storageConfigured = false;
+  h.state.oidcIdentityConfigured = false;
   await page.locator('input[type=file]').setInputFiles({ name: 'large-photo.png', mimeType: 'image/png', buffer: large });
   await page.getByRole('alert').filter({ hasText: 'temporarily unavailable' }).first().waitFor();
   assert.equal(await page.locator('[name=contentImageUrl]').inputValue(), originalUrl);
   assert.equal(await page.locator('[name="sender.name"]').inputValue(), 'Demo Sender');
   assert.equal(h.records.length, 0);
-  h.state.storageConfigured = true;
+  h.state.oidcIdentityConfigured = true;
   await page.locator('input[type=file]').setInputFiles({ name: 'large-photo.png', mimeType: 'image/png', buffer: large });
   await page.waitForFunction(old => document.querySelector('[name=contentImageUrl]')?.value !== old, originalUrl);
   assert.equal(postedImages.at(-1).type, 'image/jpeg'); assert.ok(postedImages.at(-1).size <= 4 * 1024 * 1024);

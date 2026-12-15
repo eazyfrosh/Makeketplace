@@ -70,6 +70,21 @@ test('storage misconfiguration is explicit and never leaks credentials or blocks
   assert.equal((await h.shipmentRoute.POST(createRequest())).status, 201);
 });
 
+test('managed Blob identity works without a legacy token and is left to the SDK', async () => {
+  const h = createLogisticsHarness({ storageConfigured: false, oidcStoreConfigured: true, oidcIdentityConfigured: true });
+  const response = await h.uploadRoute.POST(uploadRequest());
+  assert.equal(response.status, 200); assert.equal(h.uploads.length, 1);
+  assert.equal(h.uploads[0].options.token, undefined);
+  assert.equal(h.uploads[0].options.oidcToken, undefined);
+  assert.ok(!(await response.text()).includes('fictional-managed-identity'));
+  assert.ok(!JSON.stringify(h.diagnostics).includes('fictional-managed-identity'));
+  for (const options of [{ oidcStoreConfigured: true }, { oidcIdentityConfigured: true }]) {
+    const incomplete = createLogisticsHarness({ storageConfigured: false, ...options });
+    assert.equal((await incomplete.uploadRoute.POST(uploadRequest())).status, 503);
+    assert.equal(incomplete.uploads.length, 0);
+  }
+});
+
 test('upload validates supported types, missing files and safe function payload size before storing', async () => {
   const h = createLogisticsHarness();
   const noFile = new Request('https://eazytool.test/upload', { method: 'POST', body: new FormData() });
