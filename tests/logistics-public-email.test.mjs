@@ -142,6 +142,7 @@ function emailService({ claim, retry = async () => false, existing = null, send,
   const service = loadModule("../src/lib/logistics/email-service.ts", {
     "server-only": {},
     "node:crypto": nodeRequire("node:crypto"),
+    "@/lib/email/config": { getEazyToolEmailFrom: () => "EazyTool <notifications@example.test>" },
     "@/lib/email/send": {
       EmailProviderRejectedError,
       isEmailConfigured: true,

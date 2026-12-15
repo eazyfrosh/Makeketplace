@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { verifyCaller } from "@/lib/licensing/verify-auth";
-import { getLicenseForUserAndService } from "@/lib/licensing/store";
+import { checkLogisticsWriteAccess } from "@/lib/logistics/access";
 import { createShipmentRecord, createTrackingEvent, getShipmentsForUser, getTrackingEventsForShipment, updateShipmentRecord } from "@/lib/logistics/store";
 import { generateShipmentNumber, generateTrackingNumber } from "@/lib/logistics/data/tracking-number";
 import { getCarrier } from "@/lib/logistics/data/carriers";
@@ -57,13 +57,8 @@ export async function POST(request: Request) {
   const caller = await verifyCaller(request);
   if (!caller) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
-  // The client-side LicenseGuard is UX only — re-verify here that the caller
-  // actually holds an active Tracking Page license before letting them
-  // create data through the API directly.
-  const license = await getLicenseForUserAndService(caller.uid, "logistics-platform");
-  if (!license || license.status !== "active") {
-    return NextResponse.json({ error: "An active Tracking Page license is required." }, { status: 403 });
-  }
+  const accessError = await checkLogisticsWriteAccess(caller);
+  if (accessError) return accessError;
 
   const body = await request.json().catch(() => null);
   const parsed = shipmentSchema.safeParse(body);

@@ -1,6 +1,7 @@
 "use client";
 
 import { getAuthHeaders } from "@/lib/licensing/client-auth";
+import { prepareShipmentContentImage } from "@/lib/logistics/client-image";
 import type { Shipment, ShipmentEmailNotification, ShipmentMessage, TrackingEvent } from "@/lib/logistics/types";
 import type { ShipmentFormValues } from "@/lib/logistics/validation";
 
@@ -20,17 +21,23 @@ export function createShipment(values: ShipmentFormValues): Promise<{ shipment: 
 }
 
 export async function uploadShipmentContentImage(file: File): Promise<{ url: string }> {
+  const prepared = await prepareShipmentContentImage(file);
   const headers = await getAuthHeaders();
   const form = new FormData();
-  form.set("file", file);
-  const response = await fetch("/api/logistics/content-image", {
-    method: "POST",
-    headers,
-    body: form,
-  });
-  const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
-  if (!response.ok || !data.url) throw new Error(data.error ?? "The package image could not be uploaded.");
-  return { url: data.url };
+  form.set("file", prepared);
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 25_000);
+  try {
+    const response = await fetch("/api/logistics/content-image", { method: "POST", headers, body: form, signal: controller.signal });
+    const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
+    if (controller.signal.aborted) throw new Error("The image upload timed out. Please try again.");
+    if (!response.ok || typeof data.url !== "string" || !data.url) throw new Error(data.error ?? (response.status === 413 ? "This picture is too large to upload. Please choose a smaller image." : "The package image could not be uploaded. Please try again."));
+    return { url: data.url };
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("The image upload timed out. Please try again.");
+    if (error instanceof TypeError) throw new Error("The image could not be uploaded. Check your connection and try again.");
+    throw error;
+  } finally { window.clearTimeout(timeout); }
 }
 
 export function getMyShipments(): Promise<{ shipments: Shipment[] }> {

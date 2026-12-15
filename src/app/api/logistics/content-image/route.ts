@@ -1,28 +1,20 @@
 import { randomUUID } from "node:crypto";
 
-import { put } from "@vercel/blob";
+import { BlobAccessError, BlobStoreNotFoundError, put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 
-import { getLicenseForUserAndService } from "@/lib/licensing/store";
+import { checkLogisticsWriteAccess } from "@/lib/logistics/access";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
+import { SHIPMENT_IMAGE_MAX_UPLOAD_BYTES, SHIPMENT_IMAGE_TYPES } from "@/lib/logistics/image-policy";
 
 export const runtime = "nodejs";
-
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_TYPES = new Map([
-  ["image/jpeg", "jpg"],
-  ["image/png", "png"],
-  ["image/webp", "webp"],
-]);
 
 export async function POST(request: Request) {
   const caller = await verifyCaller(request);
   if (!caller) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
 
-  const license = await getLicenseForUserAndService(caller.uid, "logistics-platform");
-  if (caller.role !== "admin" && (!license || license.status !== "active")) {
-    return NextResponse.json({ error: "An active Logistics Platform license is required." }, { status: 403 });
-  }
+  const accessError = await checkLogisticsWriteAccess(caller);
+  if (accessError) return accessError;
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
@@ -30,26 +22,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Choose a package image to upload." }, { status: 400 });
   }
 
-  const extension = IMAGE_TYPES.get(file.type);
+  const extension = SHIPMENT_IMAGE_TYPES.get(file.type);
   if (!extension) {
     return NextResponse.json({ error: "Only JPG, PNG and WebP images are allowed." }, { status: 415 });
   }
-  if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
-    return NextResponse.json({ error: "The package image must be 5 MB or smaller." }, { status: 413 });
+  if (file.size <= 0 || file.size > SHIPMENT_IMAGE_MAX_UPLOAD_BYTES) {
+    return NextResponse.json({ error: "This picture is too large to upload. Choose it again to prepare a smaller copy.", code: "PACKAGE_IMAGE_TOO_LARGE" }, { status: 413 });
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN?.trim()) {
+    console.error("[logistics/content-image] Blob storage is not configured");
+    return NextResponse.json({ error: "Package image uploads are temporarily unavailable. You can still create the shipment without a picture.", code: "PACKAGE_IMAGE_STORAGE_UNAVAILABLE" }, { status: 503 });
   }
 
   try {
     const blob = await put(
       `logistics/${caller.uid}/shipment-content/${randomUUID()}.${extension}`,
       file,
-      { access: "public", contentType: file.type, addRandomSuffix: false },
+      { access: "public", contentType: file.type, addRandomSuffix: false, abortSignal: AbortSignal.timeout(20_000) },
     );
     return NextResponse.json({ url: blob.url });
   } catch (error) {
-    console.error("[logistics/content-image] upload failed", {
-      userId: caller.uid,
-      message: error instanceof Error ? error.message : "Unknown error",
-    });
-    return NextResponse.json({ error: "The package image could not be uploaded. Please try again." }, { status: 503 });
+    const unavailable = error instanceof BlobAccessError || error instanceof BlobStoreNotFoundError;
+    console.error("[logistics/content-image] upload failed", { reason: unavailable ? "blob_store_access_rejected" : "blob_upload_failed" });
+    return NextResponse.json({ error: unavailable ? "Package image uploads are temporarily unavailable. You can still create the shipment without a picture." : "The package image could not be uploaded. Please try again.", code: unavailable ? "PACKAGE_IMAGE_STORAGE_UNAVAILABLE" : "PACKAGE_IMAGE_UPLOAD_FAILED" }, { status: 503 });
   }
 }

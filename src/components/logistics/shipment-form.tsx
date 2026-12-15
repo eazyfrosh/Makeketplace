@@ -29,6 +29,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
   const isEdit = Boolean(shipmentId);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState("");
 
   const {
     register,
@@ -53,6 +54,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
   const contentImageUrl = watch("contentImageUrl");
 
   async function handleContentImage(file: File) {
+    setImageError("");
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       toast.error("Choose a JPG, PNG or WebP image.");
       return;
@@ -68,13 +70,16 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
       setValue("contentImageUrl", url, { shouldDirty: true, shouldValidate: true });
       toast.success("Package image uploaded.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "The package image could not be uploaded.");
+      const message = error instanceof Error ? error.message : "The package image could not be uploaded.";
+      setImageError(message);
+      toast.error(message);
     } finally {
       setUploadingImage(false);
     }
   }
 
   async function onSubmit(values: ShipmentFormValues) {
+    if (uploadingImage || submitting) return;
     setSubmitting(true);
     try {
       if (isEdit && shipmentId) {
@@ -239,6 +244,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
                 )}
               </div>
               <FieldError>{errors.contentImageUrl?.message}</FieldError>
+              {imageError && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{imageError}</p>}
             </div>
             <div className="sm:col-span-4">
               <Label>Special instructions (optional)</Label>
