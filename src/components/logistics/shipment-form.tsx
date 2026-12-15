@@ -159,7 +159,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
             <CardTitle>Sender information</CardTitle>
           </CardHeader>
           <CardContent>
-            <ContactFields prefix="sender" register={register} errors={errors} />
+            <ContactFields prefix="sender" register={register} errors={errors} existingCountry={isEdit ? defaultValues?.sender?.country : undefined} />
           </CardContent>
         </Card>
 
@@ -168,7 +168,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
             <CardTitle>Receiver information</CardTitle>
           </CardHeader>
           <CardContent>
-            <ContactFields prefix="receiver" register={register} errors={errors} />
+            <ContactFields prefix="receiver" register={register} errors={errors} existingCountry={isEdit ? defaultValues?.receiver?.country : undefined} />
           </CardContent>
         </Card>
 

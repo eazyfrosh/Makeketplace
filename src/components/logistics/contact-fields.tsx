@@ -7,12 +7,16 @@ export function ContactFields({
   prefix,
   register,
   errors,
+  existingCountry,
 }: {
   prefix: "sender" | "receiver";
   register: UseFormRegister<ShipmentFormInput>;
   errors: FieldErrors<ShipmentFormInput>;
+  /** Display a saved legacy value without making it a new selectable option. */
+  existingCountry?: string;
 }) {
   const err = errors[prefix];
+  const hasLegacyCountry = Boolean(existingCountry && !COUNTRIES.includes(existingCountry));
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
@@ -47,10 +51,11 @@ export function ContactFields({
       </div>
       <div className="sm:col-span-2">
         <Label>Country</Label>
-        <Select {...register(`${prefix}.country`)} defaultValue="">
+        <Select {...register(`${prefix}.country`)} defaultValue={existingCountry ?? ""}>
           <option value="" disabled>
             Select a country
           </option>
+          {hasLegacyCountry && <option value={existingCountry} disabled hidden>{existingCountry} (saved)</option>}
           {COUNTRIES.map((c) => (
             <option key={c} value={c}>
               {c}

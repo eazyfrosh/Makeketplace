@@ -15,6 +15,8 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const errors = [], unexpectedWrites = [], postedImages = [];
 await context.addInitScript(() => {
+  // Seed the application only, not sandboxed email-preview frames.
+  if (window !== window.top) return;
   const user = { id: 'shipment-demo', uid: 'shipment-demo', email: 'demo@example.test', name: 'Demo Member', role: 'customer', createdAt: '2026-12-01T00:00:00Z' };
   localStorage.setItem('nexova_users', JSON.stringify([user])); sessionStorage.setItem('nexova_demo_session', user.uid);
   for (const key of ['eazytool_telegram_channel_dismissed_until', 'eazytool_subscription_invite_dismissed_until']) localStorage.setItem(key, String(Date.now() + 86400000));
@@ -48,10 +50,16 @@ try {
   await page.goto(base + '/platform/logistics-platform/shipments/new');
   await page.getByRole('heading', { name: 'Create a shipment', exact: true }).waitFor();
   for (const prefix of ['sender', 'receiver']) {
-    const values = { name: prefix === 'sender' ? 'Demo Sender' : 'Demo Receiver', email: prefix + '@example.test', phone: '+2348000000000', address: '12 Example Street', city: prefix === 'sender' ? 'Lagos' : 'Abuja', postalCode: '100001' };
+    const values = { name: prefix === 'sender' ? 'Demo Sender' : 'Demo Receiver', email: prefix + '@example.test', phone: '+420123456789', address: '12 Example Street', city: prefix === 'sender' ? 'Prague' : 'Jakarta', postalCode: '100001' };
     for (const [key, value] of Object.entries(values)) await page.locator(`[name="${prefix}.${key}"]`).fill(value);
-    await page.locator(`[name="${prefix}.country"]`).selectOption('Nigeria');
+    const country = page.locator(`[name="${prefix}.country"]`);
+    const options = await country.locator('option:not([disabled])').evaluateAll(nodes => nodes.map(node => node.value));
+    assert.ok(options.length >= 248); assert.equal(new Set(options).size, options.length);
+    for (const added of ['Czech Republic', 'Indonesia', 'Ghana', 'Philippines', 'Bangladesh', 'Ukraine', 'Maldives', 'Fiji', 'Jamaica', 'Kosovo']) assert.ok(options.includes(added), `${prefix}: ${added}`);
+    assert.ok(!options.includes('Nigeria'));
+    await country.selectOption(prefix === 'sender' ? 'Czech Republic' : 'Indonesia');
   }
+  console.log('PASS Both country selectors cover the world, include Czech Republic and exclude Nigeria');
   for (const [key, value] of Object.entries({ weightKg: '2', lengthCm: '30', widthCm: '20', heightCm: '15', estimatedDeliveryDate: '2027-01-20' })) await page.locator(`[name="${key}"]`).fill(value);
   await page.locator('input[type=file]').setInputFiles({ name: 'package.png', mimeType: 'image/png', buffer: small });
   await page.getByText('Package image ready', { exact: true }).waitFor();
@@ -88,7 +96,21 @@ try {
   await page.waitForURL('**/platform/logistics-platform/shipments/shp_*');
   assert.equal(h.records.length, 1); assert.equal(h.records[0].userId, 'shipment-demo');
   assert.equal(h.records[0].package.contentImageUrl, expectedUrl); assert.equal(h.records[0].sender.name, 'Demo Sender');
+  assert.equal(h.records[0].sender.country, 'Czech Republic'); assert.equal(h.records[0].receiver.country, 'Indonesia');
   assert.equal(h.events.length, 1); assert.deepEqual(unexpectedWrites, []); assert.deepEqual(errors, []);
   console.log('PASS Shipment saves with the uploaded photo and signed-in owner on phone/desktop; no real writes or client exceptions');
+
+  // Historical countries are retained on edit without becoming new choices.
+  h.records[0].sender.country = 'Nigeria';
+  await page.goto(base + '/platform/logistics-platform/shipments/' + h.records[0].id + '/edit');
+  await page.getByRole('heading', { name: 'Edit shipment', exact: true }).waitFor();
+  const legacyCountry = page.locator('[name="sender.country"]');
+  assert.equal(await legacyCountry.inputValue(), 'Nigeria');
+  assert.equal(await legacyCountry.locator('option[value="Nigeria"]').isDisabled(), true);
+  assert.equal(await legacyCountry.locator('option[value="Nigeria"]').getAttribute('hidden'), '');
+  await legacyCountry.selectOption('Czech Republic');
+  assert.equal(await legacyCountry.inputValue(), 'Czech Republic');
+  assert.deepEqual(errors, []); assert.deepEqual(unexpectedWrites, []);
+  console.log('PASS Existing shipment country is preserved on edit and can be changed to a supported country');
 } catch (error) { await page.screenshot({ path: path.join(out, 'failure.png'), fullPage: true }).catch(() => {}); throw error; }
 finally { await browser.close(); }
