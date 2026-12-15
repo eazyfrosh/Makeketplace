@@ -1,5 +1,10 @@
 import type { Booking, Flight } from "@/lib/airline/types";
 
+export function applyItineraryCabins(booking: Booking, cabins: unknown): Booking {
+  if (!Array.isArray(cabins) || cabins.length !== booking.flights.length || cabins.some(cabin => !["economy", "premium_economy", "business", "first"].includes(cabin))) throw new Error("Choose a cabin class for every flight.");
+  return { ...booking, flights: booking.flights.map((flight, index) => ({ ...flight, cabin: cabins[index] })) };
+}
+
 export function itineraryRouteLabel(flight: Flight) {
   if (["Non-stop", "1 stop", "Layover"].includes(flight.itineraryRouteLabel ?? "")) return flight.itineraryRouteLabel!;
   return flight.stops === 0 ? "Non-stop" : `${flight.stops} stop${flight.stops === 1 ? "" : "s"}`;

@@ -16,6 +16,7 @@ import { DownloadPdfButton } from "@/components/airline/booking/download-pdf-but
 import { CopyBookingReferenceButton } from "@/components/airline/booking/copy-booking-reference-button";
 import { PrintableItinerary } from "@/components/airline/booking/printable-itinerary";
 import { ScheduleEditor } from "@/components/airline/booking/schedule-editor";
+import { DemoTrackingEditor } from "@/components/airline/booking/demo-tracking-editor";
 import { extrasLineItems } from "@/lib/airline/data/extras-pricing";
 import { startRebooking } from "@/lib/airline/rebooking";
 import { getVerificationUrl } from "@/lib/airline/verification-url";
@@ -117,6 +118,7 @@ export default function BookingDetailPage() {
       </div>
 
       <ScheduleEditor booking={booking} onSaved={setBooking} />
+      <DemoTrackingEditor booking={booking} onSaved={setBooking} />
       <div className="space-y-4">
         {booking.flights.map((flight, idx) => {
           const first = flight.segments[0];

@@ -21,6 +21,7 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
   const [schedule, setSchedule] = useState(initial);
   const [amount, setAmount] = useState(String(booking.ticketPrice));
   const [routeLabels, setRouteLabels] = useState<string[]>(booking.flights.map((flight) => flight.itineraryRouteLabel ?? ""));
+  const [cabins, setCabins] = useState<string[]>(booking.flights.map(flight => flight.cabin));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -32,7 +33,7 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
     try {
       const values = schedule.map((flight) => flight.map((segment) => ({ departureTime: new Date(segment.departureTime).toISOString(), arrivalTime: new Date(segment.arrivalTime).toISOString() })));
       if (!amount.trim()) throw new Error("Enter the ticket amount.");
-      const updated = await updateItinerarySchedule(booking.id, values, Number(amount), routeLabels);
+      const updated = await updateItinerarySchedule(booking.id, values, Number(amount), routeLabels, cabins);
       onSaved(updated);
       setEditing(false);
       toast.success("Itinerary changes saved.");
@@ -43,8 +44,16 @@ export function ScheduleEditor({ booking, onSaved }: { booking: Booking; onSaved
   return <section className="mb-6 rounded-2xl border border-black/10 p-5 dark:border-white/10" aria-label="Edit itinerary dates, times and amount">
     <h2 className="font-semibold">Itinerary dates, times and amount</h2>
     <p className="mt-1 text-sm text-foreground/65">Update departure, arrival and ticket amount before downloading or emailing your itinerary.</p>
-    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setAmount(String(booking.ticketPrice)); setRouteLabels(booking.flights.map((flight) => flight.itineraryRouteLabel ?? "")); setError(""); setEditing(true); }} data-tour="flight-edit">Edit dates, times and amount</Button> :
+    {!editing ? <Button className="mt-4" variant="outline" onClick={() => { setSchedule(initial()); setAmount(String(booking.ticketPrice)); setRouteLabels(booking.flights.map((flight) => flight.itineraryRouteLabel ?? "")); setCabins(booking.flights.map(flight => flight.cabin)); setError(""); setEditing(true); }} data-tour="flight-edit">Edit dates, times and amount</Button> :
       <form onSubmit={save} className="mt-4 space-y-5">
+        <fieldset disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
+          <legend className="px-1 text-sm font-semibold">Cabin class</legend>
+          {booking.flights.map((flight, index) => <label key={flight.id} className="mb-3 block text-sm">Flight {index + 1} cabin class
+            <select className="mt-2 min-h-11 w-full rounded-lg border bg-white px-3 dark:bg-slate-900" value={cabins[index]} onChange={event => setCabins(current => current.map((cabin, i) => i === index ? event.target.value : cabin))}>
+              <option value="economy">Economy</option><option value="premium_economy">Premium Economy</option><option value="business">Business Class</option><option value="first">First Class</option>
+            </select>
+          </label>)}
+        </fieldset>
         <p className="text-sm text-foreground/65">Times are shown in your device&apos;s timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Choose the correct arrival date for overnight flights.</p>
         <fieldset disabled={saving} className="rounded-xl border border-black/10 p-4 dark:border-white/10">
           <legend className="px-1 text-sm font-semibold">Amount</legend>

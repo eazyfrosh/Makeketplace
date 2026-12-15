@@ -8,6 +8,7 @@ import { cabinLabel } from "@/lib/airline/utils";
 const CABINS: CabinClass[] = ["economy", "premium_economy", "business", "first"];
 
 interface Props {
+  showCabin?: boolean;
   passengers: PassengerCounts;
   cabin: CabinClass;
   onChange: (passengers: PassengerCounts, cabin: CabinClass) => void;
@@ -54,7 +55,7 @@ function Counter({
   );
 }
 
-export function PassengerCabinSelect({ passengers, cabin, onChange }: Props) {
+export function PassengerCabinSelect({ passengers, cabin, onChange, showCabin = true }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const total = passengers.adults + passengers.children + passengers.infants;
@@ -70,7 +71,7 @@ export function PassengerCabinSelect({ passengers, cabin, onChange }: Props) {
   return (
     <div className="relative" ref={ref}>
       <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-foreground/65">
-        Passengers &amp; Cabin
+        {showCabin ? "Passengers & Cabin" : "Passengers"}
       </label>
       <button
         type="button"
@@ -84,12 +85,12 @@ export function PassengerCabinSelect({ passengers, cabin, onChange }: Props) {
           <span className="block truncate text-sm font-semibold">
             {total} Passenger{total !== 1 ? "s" : ""}
           </span>
-          <span className="block truncate text-xs text-foreground/65">{cabinLabel(cabin)}</span>
+          {showCabin && <span className="block truncate text-xs text-foreground/65">{cabinLabel(cabin)}</span>}
         </span>
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-2 w-80 rounded-2xl border border-black/10 bg-white p-4 shadow-2xl dark:border-white/10 dark:bg-neutral-900">
+        <div className="absolute right-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-black/10 bg-white p-4 shadow-2xl dark:border-white/10 dark:bg-neutral-900">
           <div className="divide-y divide-black/8 dark:divide-white/10">
             <Counter
               label="Adults"
@@ -113,7 +114,7 @@ export function PassengerCabinSelect({ passengers, cabin, onChange }: Props) {
               onChange={(v) => onChange({ ...passengers, infants: v }, cabin)}
             />
           </div>
-          <div className="mt-3 border-t border-black/8 pt-3 dark:border-white/10">
+          {showCabin && <div className="mt-3 border-t border-black/8 pt-3 dark:border-white/10">
             <p className="mb-2 text-sm font-medium">Cabin class</p>
             <div className="grid grid-cols-2 gap-2">
               {CABINS.map((c) => (
@@ -131,7 +132,7 @@ export function PassengerCabinSelect({ passengers, cabin, onChange }: Props) {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           <button
             type="button"
             onClick={() => setOpen(false)}

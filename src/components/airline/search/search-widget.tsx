@@ -444,8 +444,14 @@ export function SearchWidget({ compact = false }: { compact?: boolean }) {
         )}
       </section>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto]">
-        <PassengerCabinSelect passengers={passengers} cabin={cabin} onChange={(p, c) => { setPassengers(p); setCabin(c); }} />
+      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto]">
+        <PassengerCabinSelect showCabin={false} passengers={passengers} cabin={cabin} onChange={(p, c) => { setPassengers(p); setCabin(c); }} />
+        <div>
+          <label htmlFor="flight-cabin-class" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-foreground/65">Cabin class</label>
+          <select id="flight-cabin-class" value={cabin} onChange={event => setCabin(event.target.value as CabinClass)} className="min-h-12 w-full rounded-xl border border-black/10 bg-white px-3.5 py-3 text-sm dark:border-white/15 dark:bg-neutral-900">
+            <option value="economy">Economy</option><option value="premium_economy">Premium Economy</option><option value="business">Business Class</option><option value="first">First Class</option>
+          </select>
+        </div>
         <div className="flex items-end">
           <Button data-tour="flight-search" size="lg" className="w-full md:w-auto" onClick={submit}>
             <Search size={18} />

@@ -61,7 +61,7 @@ async function saveBooking(booking: Booking, existing: boolean): Promise<Booking
     await cacheBooking(result.booking);
     return result.booking;
   } catch (error) {
-    if (error instanceof BookingApiError && error.status === 503) {
+    if (error instanceof BookingApiError && error.status === 503 && process.env.NODE_ENV !== "production") {
       const cached = { ...prepared, updatedAt: new Date().toISOString() };
       await cacheBooking(cached);
       return cached;
@@ -139,8 +139,14 @@ export async function updateBooking(booking: Booking): Promise<void> {
   await saveBooking(booking, true);
 }
 
-export async function updateItinerarySchedule(id: string, schedule: ItinerarySchedule, ticketPrice?: number, routeLabels?: string[]): Promise<Booking> {
-  const result = await api<{ booking: Booking }>(`/api/airline/bookings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ schedule, ticketPrice, routeLabels }) });
+export async function updateItinerarySchedule(id: string, schedule: ItinerarySchedule, ticketPrice?: number, routeLabels?: string[], cabins?: string[]): Promise<Booking> {
+  const result = await api<{ booking: Booking }>(`/api/airline/bookings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ schedule, ticketPrice, routeLabels, cabins }) });
+  await cacheBooking(result.booking);
+  return result.booking;
+}
+
+export async function updateDemoTracking(id: string, tracking: Record<string, unknown>): Promise<Booking> {
+  const result = await api<{ booking: Booking }>(`/api/airline/bookings/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ tracking }) });
   await cacheBooking(result.booking);
   return result.booking;
 }
@@ -195,6 +201,7 @@ export async function findBookingStatusByReference(reference: string): Promise<B
     const result = await api<{ booking: BookingStatusSummary | null }>("/api/airline/bookings/status", {
       method: "POST",
       body: JSON.stringify({ reference: ref }),
+      signal: AbortSignal.timeout(10000),
     });
     return result.booking;
   } catch (error) {

@@ -6,6 +6,7 @@ import {
   publicVerificationBooking,
 } from "@/lib/airline/booking-record";
 import type { Booking, BookingStatusSummary } from "@/lib/airline/types";
+import { getDemoTracking, publicBookingStatus } from "@/lib/airline/demo-tracking";
 
 const BOOKINGS = "airlineBookings";
 const REFERENCES = "airlineBookingReferences";
@@ -33,14 +34,7 @@ function bookingFromData(data: FirebaseFirestore.DocumentData | undefined): Book
 }
 
 function bookingStatusSummary(booking: Booking): BookingStatusSummary {
-  return {
-    bookingReference: normalizeBookingReference(booking.bookingReference),
-    status: booking.status,
-    flights: booking.flights,
-    gate: booking.gate,
-    terminal: booking.terminal,
-    boardingTime: booking.boardingTime,
-  };
+  return publicBookingStatus(booking);
 }
 
 export async function listBookingsForUser(userId: string): Promise<Booking[]> {
@@ -142,6 +136,7 @@ export async function saveOwnedBooking(
       userId,
       bookingReference: normalizedReference,
       updatedAt: now,
+      demoTracking: getDemoTracking(booking),
     };
     transaction.set(bookingRef, {
       ...saved,

@@ -112,6 +112,7 @@ export type BookingStatus =
   | "cancelled";
 
 export interface Booking {
+  demoTracking?: DemoFlightTracking | null;
   id: string;
   bookingReference: string;
   /** Opaque, unguessable secret paired with bookingReference to authorize QR verification access. */
@@ -134,10 +135,29 @@ export interface Booking {
   boardingTime?: string;
 }
 
-export type BookingStatusSummary = Pick<
-  Booking,
-  "bookingReference" | "status" | "flights" | "gate" | "terminal" | "boardingTime"
->;
+export interface DemoFlightTracking {
+  mode: "demo";
+  source?: "manual" | "schedule";
+  flightIndex: number;
+  segmentIndex: number;
+  legKey: string;
+  status: "scheduled" | "boarding" | "in_air" | "landed" | "layover" | "delayed" | "cancelled";
+  location: string;
+  latitude: number | null;
+  longitude: number | null;
+  altitudeFeet: number | null;
+  speedKnots: number | null;
+  heading: number | null;
+  progress: number;
+  note: string;
+  updatedAt: string;
+}
+
+export type BookingStatusSummary = Pick<Booking, "bookingReference" | "status" | "gate" | "terminal" | "boardingTime"> & {
+  flights: Pick<Flight, "id" | "segments" | "stops" | "totalDurationMinutes" | "cabin" | "itineraryRouteLabel">[];
+  demoTracking?: DemoFlightTracking | null;
+  updatedAt?: string;
+};
 
 export interface RecentSearch {
   from: string;

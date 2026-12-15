@@ -44,7 +44,7 @@ export function cabinLabel(cabin: string) {
     case "premium_economy":
       return "Premium Economy";
     case "business":
-      return "Business";
+      return "Business Class";
     case "first":
       return "First Class";
     default:
