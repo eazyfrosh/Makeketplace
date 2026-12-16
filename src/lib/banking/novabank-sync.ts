@@ -1,8 +1,8 @@
 import "server-only";
 
-import { getAccountForUser, getBankingProfile, getTransactionsForUser, importNovaBankLedger, repairStarterBankingData, saveBankingProfilePhoto } from "@/lib/banking/store";
+import { getAccountForUser, getAccountsForUser, getBankingProfile, getTransactionsForUser, importNovaBankLedger, repairStarterBankingData, saveBankingProfilePhoto } from "@/lib/banking/store";
 import { parseProfilePhoto } from "@/lib/banking/profile-photo";
-import type { TransactionType } from "@/lib/banking/types";
+import type { Account, TransactionType } from "@/lib/banking/types";
 
 const NOVABANK_APP_URL = "https://novabankofficial.app";
 
@@ -32,64 +32,74 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
   }
 
   await repairStarterBankingData(userId);
-  const [account, transactions] = await Promise.all([
+  const [account, accounts, transactions] = await Promise.all([
     getAccountForUser(userId),
+    getAccountsForUser(userId),
     getTransactionsForUser(userId),
   ]);
   if (!account) return { ok: false, error: "The user's banking account could not be found." };
 
   try {
-    const response = await fetch(`${NOVABANK_APP_URL}/api/sso/provision`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-sso-secret": sharedSecret,
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        ledgerSyncVersion: 2,
-        ...(profile.ownerUserId ? { bankingProfileId: profile.userId } : {}),
-        email: profile.email,
-        firstName: profile.firstName,
-        lastName: profile.lastName,
-        ...(profile.photoUpdatedAt ? { profilePhoto: { photoURL: profile.photoURL ?? "", photoUpdatedAt: profile.photoUpdatedAt } } : {}),
-        balance: account.balance,
-        transactions: transactions.map((transaction) => ({
-          id: transaction.id,
-          type: toNovabankType(transaction.type, transaction.direction),
-          direction: transaction.direction,
-          amount: transaction.amount,
-          currency: transaction.currency,
-          status: transaction.status,
-          reference: transaction.reference,
-          description: transaction.description,
-          counterparty: transaction.counterparty,
-          counterpartyAccount: transaction.counterpartyAccount,
-          recipientBank: transaction.recipientBank,
-          fee: transaction.fee,
-          note: transaction.note ?? "",
-          noteType: transaction.noteType ?? "note",
-          createdAt: transaction.createdAt,
-          novaBankTransactionId: transaction.novaBankTransactionId,
-          novaBankUserId: transaction.novaBankUserId,
-          novaBankAccountId: transaction.novaBankAccountId,
-        })),
-      }),
-    });
-    const data = (await response.json().catch(() => ({}))) as { token?: string; ledgerSyncVersion?: number; nativeLedger?: unknown; profilePhoto?: unknown };
-    if (!response.ok || !data.token || data.ledgerSyncVersion !== 2 || !data.nativeLedger) {
-      console.error("[banking/novabank-sync] provision failed", { status: response.status });
-      return { ok: false, error: "NovaBank could not synchronize this account. Please refresh and try again." };
+    const syncAccount = async (target: Account, primary: boolean) => {
+      const response = await fetch(`${NOVABANK_APP_URL}/api/sso/provision`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sso-secret": sharedSecret,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+        body: JSON.stringify({
+          ledgerSyncVersion: primary ? 2 : 3,
+          ...(!primary ? { ledgerAccount: { id: target.id, type: target.type, name: target.name, currency: target.currency, isPrimary: false } } : {}),
+          ...(profile.ownerUserId ? { bankingProfileId: profile.userId } : {}),
+          email: profile.email,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          ...(profile.photoUpdatedAt ? { profilePhoto: { photoURL: profile.photoURL ?? "", photoUpdatedAt: profile.photoUpdatedAt } } : {}),
+          balance: target.balance,
+          transactions: transactions.filter(transaction => transaction.accountId === target.id).map((transaction) => ({
+            id: transaction.id,
+            type: toNovabankType(transaction.type, transaction.direction),
+            direction: transaction.direction,
+            amount: transaction.amount,
+            currency: transaction.currency,
+            status: transaction.status,
+            reference: transaction.reference,
+            description: transaction.description,
+            counterparty: transaction.counterparty,
+            counterpartyAccount: transaction.counterpartyAccount,
+            recipientBank: transaction.recipientBank,
+            fee: transaction.fee,
+            note: transaction.note ?? "",
+            noteType: transaction.noteType ?? "note",
+            createdAt: transaction.createdAt,
+            novaBankTransactionId: transaction.novaBankTransactionId,
+            novaBankUserId: transaction.novaBankUserId,
+            novaBankAccountId: transaction.novaBankAccountId,
+          })),
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { token?: string; ledgerSyncVersion?: number; linkedAccountId?: string; nativeLedger?: unknown; profilePhoto?: unknown };
+      if (!response.ok || !data.token || data.ledgerSyncVersion !== (primary ? 2 : 3) || !data.nativeLedger || (!primary && data.linkedAccountId !== target.id)) {
+        console.error("[banking/novabank-sync] provision failed", { status: response.status });
+        throw new Error("NovaBank account synchronization was not acknowledged.");
+      }
+      if (profile.ownerUserId && (data.nativeLedger as { userId?: unknown }).userId !== `eazytool_${profile.userId}`) throw new Error("NovaBank profile identity mismatch.");
+      await importNovaBankLedger(userId, target.id, data.nativeLedger);
+      const photo = parseProfilePhoto(data.profilePhoto);
+      if (profile.photoUpdatedAt && (!photo || photo.photoUpdatedAt < profile.photoUpdatedAt)) {
+        throw new Error("NovaBank photo synchronization is pending.");
+      }
+      if (photo) await saveBankingProfilePhoto(userId, photo);
+      return data.token;
+    };
+    const token = await syncAccount(account, true);
+    const secondary = accounts.filter(item => item.id !== account.id);
+    for (let offset = 0; offset < secondary.length; offset += 4) {
+      await Promise.all(secondary.slice(offset, offset + 4).map(item => syncAccount(item, false)));
     }
-    if (profile.ownerUserId && (data.nativeLedger as { userId?: unknown }).userId !== `eazytool_${profile.userId}`) throw new Error("NovaBank profile identity mismatch.");
-    await importNovaBankLedger(userId, account.id, data.nativeLedger);
-    const photo = parseProfilePhoto(data.profilePhoto);
-    if (profile.photoUpdatedAt && (!photo || photo.photoUpdatedAt < profile.photoUpdatedAt)) {
-      return { ok: false, error: "Your picture is saved in EazyTool. NovaBank must be updated before photo synchronization can finish." };
-    }
-    if (photo) await saveBankingProfilePhoto(userId, photo);
-    return { ok: true, token: data.token };
+    return { ok: true, token };
   } catch (error) {
     console.error("[banking/novabank-sync] request failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
     return { ok: false, error: "NovaBank synchronization did not finish. Refresh the Banking Platform to reconcile the latest transactions." };

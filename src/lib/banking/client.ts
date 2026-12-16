@@ -1,7 +1,7 @@
 "use client";
 
 import { getAuthHeaders } from "@/lib/licensing/client-auth";
-import type { Account, AccountStatus, BankCard, Transaction, TransactionEditResult } from "@/lib/banking/types";
+import type { Account, AccountType, AccountStatus, BankCard, Transaction, TransactionEditResult } from "@/lib/banking/types";
 import type { TransactionEdits } from "@/lib/banking/transaction-edit";
 
 const BANKING_SESSION_KEY = "nexova_banking_session";
@@ -112,6 +112,8 @@ export function setAccountStatus(status: Extract<AccountStatus, "active" | "froz
 }
 
 export function adjustOwnBalance(input: {
+  accountId?: string;
+  accountType?: AccountType;
   direction: "credit" | "debit";
   amount: number;
   description: string;

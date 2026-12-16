@@ -32,7 +32,7 @@ test("admin balance adjustments synchronize only after the local ledger write", 
 });
 
 test("self-service demo adjustments synchronize only after the local ledger write", () => {
-  const ledgerWrite = selfAdjustment.indexOf("await createTransaction(tx)");
+  const ledgerWrite = selfAdjustment.indexOf("await adjustDemoFunds(");
   const externalSync = selfAdjustment.indexOf("await syncUserToNovaBank(caller.uid)");
   assert.ok(ledgerWrite >= 0);
   assert.ok(externalSync > ledgerWrite);

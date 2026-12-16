@@ -83,10 +83,12 @@ function demoStore() {
 
 export async function getAccountForUser(userId: string): Promise<Account | null> {
   if (adminDb) {
-    const snap = await adminDb.collection(ACCOUNTS).where("userId", "==", userId).limit(1).get();
-    return snap.empty ? null : (snap.docs[0].data() as Account);
+    const snap = await adminDb.collection(ACCOUNTS).where("userId", "==", userId).get();
+    const accounts = snap.docs.map(doc => doc.data() as Account);
+    return accounts.find(account => account.isPrimary) ?? accounts.find(account => account.type === "current") ?? accounts[0] ?? null;
   }
-  return Array.from(demoStore().accounts.values()).find((a) => a.userId === userId) ?? null;
+  const accounts = Array.from(demoStore().accounts.values()).filter(account => account.userId === userId);
+  return accounts.find(account => account.isPrimary) ?? accounts.find(account => account.type === "current") ?? accounts[0] ?? null;
 }
 
 export async function getAccountsForUser(userId: string): Promise<Account[]> {

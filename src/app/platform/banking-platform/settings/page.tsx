@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useBankingAccount } from "@/lib/banking/use-account";
 import { adjustOwnBalance, createBankingAccount, setAccountStatus, setPin, updateOwnProfile, updateBankingPhoto } from "@/lib/banking/client";
 import { ProfilePhotoUpload } from "@/components/banking/profile-photo-upload";
+import { FundsAccountSelect, fundsAccountTarget } from "@/components/banking/funds-account-select";
 import { maskAccountNumber } from "@/lib/banking/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,8 @@ export default function BankingSettingsPage() {
   const [savingPin, setSavingPin] = React.useState(false);
 
   const [demoDirection, setDemoDirection] = React.useState<"credit" | "debit">("credit");
+  const [demoAccount, setDemoAccount] = React.useState("");
+  const selectedAccount = demoAccount || data?.account.id || "";
   const [demoAmount, setDemoAmount] = React.useState("");
   const [demoReason, setDemoReason] = React.useState("");
   const [applyingDemoFunds, setApplyingDemoFunds] = React.useState(false);
@@ -130,17 +133,19 @@ export default function BankingSettingsPage() {
 
   async function handleAddDemoFunds() {
     const amount = Number(demoAmount);
-    if (!(amount > 0) || !demoReason.trim()) {
+    if (!Number.isFinite(amount) || !(amount > 0) || !demoReason.trim() || !selectedAccount) {
       toast.error("Enter a positive amount and a reason.");
       return;
     }
     setApplyingDemoFunds(true);
     try {
       const result = await adjustOwnBalance({
+        ...fundsAccountTarget(selectedAccount),
         direction: demoDirection,
         amount,
         description: demoReason.trim(),
       });
+      setDemoAccount(result.transaction.accountId);
       if (result.novaBankSynced) {
         toast.success("Demo funds applied and synchronized with NovaBank.");
       } else {
@@ -336,20 +341,21 @@ export default function BankingSettingsPage() {
               </CardContent>
             </Card>
 
-            <Card className="mt-6">
+            <Card className="mt-6" role="region" aria-label="Demo funds">
               <CardHeader>
                 <CardTitle className="text-base">Demo funds</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-muted-foreground text-sm">
-                  This is a demo account — add or remove funds from your own balance to explore transfers and
-                  transactions. This never affects anyone else&apos;s account.
+                  Choose your Current, Savings or Fixed Account balance, then add or remove demo funds.
+                  These are simulated balances for exploring transfers and transactions.
                 </p>
-                <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <div className="w-32">
-                    <Label>Direction</Label>
-                    <Select value={demoDirection} onValueChange={(v) => setDemoDirection(v as "credit" | "debit")}>
-                      <SelectTrigger className="w-full">
+                <div className="mt-4"><FundsAccountSelect accounts={data.accounts.length ? data.accounts : [data.account]} value={selectedAccount} onChange={setDemoAccount} disabled={applyingDemoFunds} /></div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <Label htmlFor="funds-direction">Direction</Label>
+                    <Select value={demoDirection} onValueChange={(v) => setDemoDirection(v as "credit" | "debit")} disabled={applyingDemoFunds}>
+                      <SelectTrigger id="funds-direction" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -358,9 +364,11 @@ export default function BankingSettingsPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="w-32">
-                    <Label>Amount</Label>
+                  <div className="min-w-0">
+                    <Label htmlFor="funds-amount">Amount</Label>
                     <Input
+                      id="funds-amount"
+                      disabled={applyingDemoFunds}
                       type="number"
                       min="0"
                       step="0.01"
@@ -369,17 +377,20 @@ export default function BankingSettingsPage() {
                       placeholder="0.00"
                     />
                   </div>
-                  <div className="flex-1">
-                    <Label>Reason</Label>
+                  <div className="min-w-0 sm:col-span-2">
+                    <Label htmlFor="funds-reason">Reason</Label>
                     <Input
+                      id="funds-reason"
+                      disabled={applyingDemoFunds}
+                      maxLength={2000}
                       value={demoReason}
                       onChange={(e) => setDemoReason(e.target.value)}
                       placeholder="e.g. Testing the transfer flow"
                     />
                   </div>
-                  <Button disabled={applyingDemoFunds} onClick={handleAddDemoFunds}>
+                  <Button disabled={applyingDemoFunds || !selectedAccount} onClick={handleAddDemoFunds} className="sm:col-span-2">
                     <Sparkles className="size-3.5" />
-                    Apply
+                    {applyingDemoFunds ? "Applying…" : demoDirection === "credit" ? "Add demo funds" : "Remove demo funds"}
                   </Button>
                 </div>
               </CardContent>

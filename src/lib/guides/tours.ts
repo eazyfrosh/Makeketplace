@@ -108,6 +108,7 @@ export function getPointingTour(pathname: string): PointingTour | undefined {
     { title: "Review the selected profile", body: "Check the profile information for this banking account before editing it.", targets: ["#settings-first-name", "main form"] },
     { title: "Create another demo account", body: "Use the new-account name field and its create button when you want another account under this profile.", targets: ['input[aria-label="New account name"]'] },
     { title: "Keep your PIN private", body: "Use the PIN fields only when setting or changing the banking PIN. The tour never reads or saves your entry.", targets: ["#settings-new-pin"] },
+    { title: "Choose a balance to adjust", body: "Select Current, Savings or Fixed Account, choose Add funds or Remove funds, then enter an amount and reason. These changes affect the selected demo balance.", targets: ["#funds-account"] },
   ]);
   if (pathname.startsWith("/platform/banking-platform/transactions")) return tour("banking-transactions", "banking-platform", "Review and edit banking receipts", [
     point("banking-refresh", "Refresh transaction history", "This checks the linked profile for NovaBank activity. Refreshing is not a new transfer."),

@@ -6,14 +6,15 @@ import ts from "typescript";
 
 function fixture() {
   const calls = [];
-  const transaction = { id: "demo-tx", type: "deposit", direction: "credit", amount: 100, currency: "USD", status: "completed", reference: "DEMO", description: "Demo transaction", fee: 0, createdAt: "2026-12-06T10:00:00.000Z", note: "Line one\nLine two", noteType: "warning" };
+  const transaction = { id: "demo-tx", accountId: "account_demo", type: "deposit", direction: "credit", amount: 100, currency: "USD", status: "completed", reference: "DEMO", description: "Demo transaction", fee: 0, createdAt: "2026-12-06T10:00:00.000Z", note: "Line one\nLine two", noteType: "warning" };
   let fail = false;
   const exports = {};
   runInNewContext(ts.transpileModule(readFileSync(new URL("../src/lib/banking/novabank-sync.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports, AbortSignal, process: { env: { NOVABANK_SSO_SHARED_SECRET: "test-only-secret" } }, console: { error() {} },
     require: name => name === "server-only" ? {} : {
+      parseProfilePhoto: value => value,
       getBankingProfile: async () => { if (fail) throw new Error("database unavailable"); return { email: "demo@example.test", firstName: "Demo", lastName: "User", ownerUserId: "owner", userId: "bank_demo" }; },
-      repairStarterBankingData: async () => {}, getAccountForUser: async () => ({ id: "account_demo", balance: 100 }), getTransactionsForUser: async () => [transaction], importNovaBankLedger: async () => 0,
+      repairStarterBankingData: async () => {}, getAccountForUser: async () => ({ id: "account_demo", balance: 100 }), getAccountsForUser: async () => [], getTransactionsForUser: async () => [transaction], importNovaBankLedger: async () => 0,
     },
     fetch: async (url, options) => { calls.push({ url, options, body: JSON.parse(options.body) }); return { ok: true, json: async () => ({ token: "test-only-token", ledgerSyncVersion: 2, nativeLedger: { userId: "eazytool_bank_demo", accountId: "nova-account", currency: "USD", transactions: [] } }) }; },
   });

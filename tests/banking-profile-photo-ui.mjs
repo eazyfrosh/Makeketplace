@@ -40,7 +40,7 @@ try {
       if (url.pathname === "/api/subscriptions/status") return route.fulfill({ json: { isSubscribed: true, isAdmin: false, planName: "All Access", expiresAt: "2099-01-01", includedTools: ["*"] } });
       if (url.pathname === "/api/subscriptions/access") return route.fulfill({ json: { allowed: true } });
       if (url.pathname === "/api/banking/auth/status") return route.fulfill({ json: { hasAccount: true, sessionValid: true } });
-      if (url.pathname === "/api/banking/account") return route.fulfill({ json: { account: { id: "a", name: "Current Account", balance: 0, currency: "USD", status: "active" }, accounts: [], card: {}, transactions: [], hasPin: false, novaBankSynced: synced, profile: { firstName: "Demo", lastName: "Member", email: "demo@example.test", photoURL } } });
+      if (url.pathname === "/api/banking/account") return route.fulfill({ json: { account: { id: "a", accountNumber: "1234567890", name: "Current Account", balance: 0, currency: "USD", status: "active" }, accounts: [], card: {}, transactions: [], hasPin: false, novaBankSynced: synced, profile: { firstName: "Demo", lastName: "Member", email: "demo@example.test", photoURL } } });
       return route.fulfill({ json: {} });
     });
     await page.goto(base + "/platform/banking-platform/settings");

@@ -89,7 +89,7 @@ export default function BankingDashboardPage() {
                   <p className="text-muted-foreground text-xs">Total balance ({data.account.currency})</p>
                   <p className="text-xl font-semibold">
                     <AnimatedCounter
-                      value={data.account.balance}
+                      value={data.accounts.length ? data.accounts.filter(account => account.currency === data.account.currency).reduce((sum, account) => sum + account.balance, 0) : data.account.balance}
                       prefix={getCurrencyInfo(data.account.currency).symbol}
                       decimals={2}
                     />

@@ -1,9 +1,10 @@
 export type AccountStatus = "active" | "frozen" | "closed";
+export type AccountType = "current" | "savings" | "fixed_deposit";
 
 export interface Account {
   id: string;
   userId: string;
-  type: "current";
+  type: AccountType;
   name: string;
   accountNumber: string;
   balance: number;
