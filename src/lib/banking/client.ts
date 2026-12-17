@@ -133,6 +133,10 @@ export function editOwnTransaction(
   return api(`/api/banking/transactions/${txId}`, { method: "PATCH", body: JSON.stringify(updates) });
 }
 
+export function deleteOwnTransaction(txId: string): Promise<import("./types").TransactionDeleteResult> {
+  return api(`/api/banking/transactions/${encodeURIComponent(txId)}`, { method: "DELETE" });
+}
+
 export function transfer(input: {
   kind: "internal" | "bank" | "international";
   amount: number;

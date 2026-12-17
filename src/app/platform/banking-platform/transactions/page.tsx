@@ -4,7 +4,7 @@ import * as React from "react";
 import { ArrowDown, ArrowUp, RefreshCw, Search } from "lucide-react";
 
 import { useBankingAccount } from "@/lib/banking/use-account";
-import { editOwnTransaction } from "@/lib/banking/client";
+import { editOwnTransaction, deleteOwnTransaction } from "@/lib/banking/client";
 import { transactionLabels, statusColors } from "@/lib/banking/transaction-meta";
 import { formatCurrency, formatDate } from "@/lib/banking/format";
 import type { Transaction, TransactionStatus } from "@/lib/banking/types";
@@ -146,6 +146,8 @@ export default function TransactionsPage() {
                       transaction={tx}
                       onSave={(updates) => editOwnTransaction(tx.id, updates)}
                       onSaved={() => reload()}
+                      onDelete={() => deleteOwnTransaction(tx.id)}
+                      onDeleted={() => { setSelectedTx(null); reload(); }}
                     />
                   </TableCell>
                 </TableRow>

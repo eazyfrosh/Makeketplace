@@ -17,6 +17,36 @@ const snapshot = (transactions = [transfer]) => ({ userId: "nova-owner", account
 function storeFor(adminDb = null) { return load("../src/lib/banking/store.ts", { "@/lib/licensing/admin-db": { adminDb, isAdminDbConfigured: Boolean(adminDb) }, "@/lib/banking/identity": {}, "@/lib/banking/transaction-edit": edit, "@/lib/banking/novabank-ledger": ledger }); }
 async function fixture() { const store = storeFor(); await store.createAccount({ id: "local-current", userId: "owner", balance: 1000, currency: "USD" }); return store; }
 
+test("deleted native receipts cannot return or reapply their balance effect during a stale import", async () => {
+  const store = await fixture();
+  await store.importNovaBankLedger("owner", "local-current", snapshot());
+  const tx = (await store.getTransactionsForUser("owner"))[0];
+  await store.deleteTransactionForUser("owner", tx.id);
+  assert.equal(await store.importNovaBankLedger("owner", "local-current", snapshot()), 0);
+  assert.equal((await store.getTransactionsForUser("owner")).length, 0);
+  assert.equal((await store.getAccountById("local-current")).balance, 895);
+});
+
+test("connector requires explicit deletion acknowledgement before importing any returned ledger", async () => {
+  const store = await fixture();
+  await store.importNovaBankLedger("owner", "local-current", snapshot());
+  const tx = (await store.getTransactionsForUser("owner"))[0];
+  await store.deleteTransactionForUser("owner", tx.id);
+  let acknowledged = false;
+  const service = load("../src/lib/banking/novabank-sync.ts", { "@/lib/banking/profile-photo": { parseProfilePhoto: value => value }, "@/lib/banking/store": { ...store, getBankingProfile: async () => ({ email: "demo@example.test", firstName: "Demo" }), repairStarterBankingData: async () => {} } }, {
+    process: { env: { NOVABANK_SSO_SHARED_SECRET: "test-secret" } }, AbortSignal, console: { error() {} }, fetch: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      assert.equal(body.deletedTransactions[0].novaBankTransactionId, transfer.id);
+      assert.equal(body.transactions.length, 0);
+      return { ok: true, json: async () => ({ token: "test", ledgerSyncVersion: 2, nativeLedger: snapshot([]), ...(acknowledged ? { deletedTransactionIds: [tx.id] } : {}) }) };
+    },
+  });
+  assert.equal((await service.syncUserToNovaBank("owner")).ok, false);
+  acknowledged = true;
+  assert.equal((await service.syncUserToNovaBank("owner")).ok, true);
+  assert.equal((await store.getAccountById("local-current")).balance, 895);
+});
+
 test("NovaBank transfers import once with fees and owner-bound original IDs", async () => {
   const store = await fixture();
   assert.equal(await store.importNovaBankLedger("owner", "local-current", snapshot()), 1);

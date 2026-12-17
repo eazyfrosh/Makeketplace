@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { Transaction, TransactionEditResult, TransactionNoteType, TransactionStatus } from "@/lib/banking/types";
+import type { Transaction, TransactionDeleteResult, TransactionEditResult, TransactionNoteType, TransactionStatus } from "@/lib/banking/types";
 import { parseTransactionEdits, transactionDateFields, transactionTimestamp, TRANSACTION_NOTE_MAX_LENGTH, type TransactionEdits } from "@/lib/banking/transaction-edit";
 
 const statuses: TransactionStatus[] = ["pending", "completed", "failed", "cancelled", "scheduled", "reversed"];
@@ -28,11 +28,15 @@ export function EditTransactionDialog({
   transaction,
   onSave,
   onSaved,
+  onDelete,
+  onDeleted,
 }: {
   transaction: Transaction;
   /** Performs the actual update (admin route or self-service route) and returns the saved transaction. */
   onSave: (updates: TransactionEdits) => Promise<TransactionEditResult>;
   onSaved: (updated: Transaction) => void;
+  onDelete: () => Promise<TransactionDeleteResult>;
+  onDeleted: (transactionId: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
   const [description, setDescription] = React.useState(transaction.description);
@@ -48,11 +52,14 @@ export function EditTransactionDialog({
   const [note, setNote] = React.useState(transaction.note ?? "");
   const [noteType, setNoteType] = React.useState<TransactionNoteType>(transaction.noteType ?? "note");
   const [saving, setSaving] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
   const pending = React.useRef(false);
 
   function changeOpen(next: boolean) {
     if (pending.current) return;
     if (next) {
+      setConfirmDelete(false);
       setDescription(transaction.description);
       setCounterparty(transaction.counterparty ?? "");
       setReference(transaction.reference);
@@ -91,6 +98,20 @@ export function EditTransactionDialog({
     }
   }
 
+  async function handleDelete() {
+    if (pending.current) return;
+    pending.current = true; setSaving(true); setDeleting(true);
+    try {
+      const result = await onDelete();
+      setOpen(false);
+      if (result.novaBankSynced) toast.success("Transaction deleted from EazyTool and NovaBank. Balance unchanged.");
+      else toast.warning(result.syncWarning || "Deleted in EazyTool. NovaBank synchronization is pending.");
+      onDeleted(result.deletedTransactionId);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete this transaction.");
+    } finally { pending.current = false; setSaving(false); setDeleting(false); }
+  }
+
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
@@ -100,10 +121,14 @@ export function EditTransactionDialog({
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit transaction receipt</DialogTitle>
-          <DialogDescription>Update the transaction details, date, time and fee.</DialogDescription>
+          <DialogTitle>{confirmDelete ? "Delete transaction?" : "Edit transaction receipt"}</DialogTitle>
+          <DialogDescription>{confirmDelete ? "Remove this receipt from EazyTool and NovaBank history. The account balance stays unchanged. This cannot be undone." : "Update the transaction details, date, time and fee."}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-3">
+        {confirmDelete ? <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+          <p className="break-words font-medium">{transaction.description}</p>
+          <p className="mt-1 break-all text-muted-foreground">Reference: {transaction.reference}</p>
+          <p className="mt-2">{transaction.currency} {transaction.amount.toFixed(2)}</p>
+        </div> : <fieldset disabled={saving} className="flex min-w-0 flex-col gap-3">
           <p className="text-muted-foreground text-xs">
             Changes to the amount, direction or fee update the demo account balance by the difference.
             Fees are deducted from the balance.
@@ -194,11 +219,17 @@ export function EditTransactionDialog({
             </div>
             {note.trim() && <div className="space-y-2"><p className="text-xs font-medium text-muted-foreground">Receipt preview</p><TransactionNote note={note} noteType={noteType} /></div>}
           </div>
-        </div>
-        <DialogFooter>
+        </fieldset>}
+        <DialogFooter className="gap-2 sm:justify-between">
+          {confirmDelete ? <>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={saving}>Keep transaction</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={saving}><Trash2 className="size-4" />{deleting ? "Deleting…" : "Confirm deletion"}</Button>
+          </> : <>
+          <Button variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)} disabled={saving}><Trash2 className="size-4" />Delete transaction</Button>
           <Button onClick={handleSave} disabled={saving}>
             {saving ? "Saving…" : "Save changes"}
           </Button>
+          </>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

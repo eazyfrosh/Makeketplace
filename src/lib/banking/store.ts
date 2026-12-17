@@ -14,20 +14,22 @@ export const isBankingBackendDurable = isAdminDbConfigured;
 
 const ACCOUNTS = "bankingAccounts";
 const TRANSACTIONS = "bankingTransactions";
+const DELETED_TRANSACTIONS = "bankingDeletedTransactions";
+export type DeletedBankingTransaction = Pick<Transaction, "id" | "userId" | "accountId" | "novaBankTransactionId" | "novaBankUserId" | "novaBankAccountId"> & { deletedAt: string };
 const CARDS = "bankingCards";
 const PROFILES = "bankingProfiles";
 const RATE_LIMITS = "bankingRateLimits";
 
 /** Remove the former onboarding fixtures exactly once, atomically with the balance repair. */
 export async function repairStarterBankingData(userId: string): Promise<void> {
-  const repair = (accounts: Account[], transactions: Transaction[]) => accounts.map((account) => {
+  const repair = (accounts: Account[], transactions: Transaction[], deleted: DeletedBankingTransaction[]) => accounts.map((account) => {
     const ledger = transactions.filter((item) => item.accountId === account.id);
     const seeds = ledger.filter((item) => item.id.startsWith(`btx_${userId}_seed_`));
     const remaining = ledger.filter((item) => !seeds.includes(item));
     const net = seeds.reduce((sum, item) => sum + (item.direction === "credit" ? 1 : -1) * Math.round(item.amount * 100), 0);
     const balanceMinor = Math.round(account.balance * 100);
     // Earlier cleanup removed the fixtures without correcting the opening balance.
-    const orphanedStarter = account.id === `bacc_${userId}` && ledger.length === 0 && balanceMinor === 304518;
+    const orphanedStarter = account.id === `bacc_${userId}` && ledger.length === 0 && balanceMinor === 304518 && !deleted.some(tx => tx.accountId === account.id);
     const nextBalance = seeds.length ? (remaining.length ? (balanceMinor - net) / 100 : 0) : orphanedStarter ? 0 : account.balance;
     return { account, seeds, nextBalance };
   });
@@ -36,7 +38,8 @@ export async function repairStarterBankingData(userId: string): Promise<void> {
     await db.runTransaction(async (transaction) => {
       const accounts = await transaction.get(db.collection(ACCOUNTS).where("userId", "==", userId));
       const ledger = await transaction.get(db.collection(TRANSACTIONS).where("userId", "==", userId));
-      for (const item of repair(accounts.docs.map((doc) => doc.data() as Account), ledger.docs.map((doc) => doc.data() as Transaction))) {
+      const deleted = await transaction.get(db.collection(DELETED_TRANSACTIONS).where("userId", "==", userId));
+      for (const item of repair(accounts.docs.map((doc) => doc.data() as Account), ledger.docs.map((doc) => doc.data() as Transaction), deleted.docs.map(doc => doc.data() as DeletedBankingTransaction))) {
         for (const seed of item.seeds) {
           transaction.set(db.collection("bankingStarterArchive").doc(seed.id), seed);
           transaction.delete(db.collection(TRANSACTIONS).doc(seed.id));
@@ -50,7 +53,7 @@ export async function repairStarterBankingData(userId: string): Promise<void> {
     return;
   }
   const store = demoStore();
-  for (const item of repair(await getAccountsForUser(userId), await getTransactionsForUser(userId))) {
+  for (const item of repair(await getAccountsForUser(userId), await getTransactionsForUser(userId), await getDeletedTransactionsForUser(userId))) {
     for (const seed of item.seeds) store.transactions.delete(seed.id);
     store.accounts.set(item.account.id, { ...item.account, balance: item.nextBalance });
   }
@@ -61,6 +64,7 @@ declare global {
     | {
         accounts: Map<string, Account>;
         transactions: Map<string, Transaction>;
+        deletedTransactions?: Map<string, DeletedBankingTransaction>;
         cards: Map<string, BankCard>;
         profiles: Map<string, BankingProfile>;
         rateLimits: Map<string, { count: number; windowStart: number }>;
@@ -79,6 +83,45 @@ function demoStore() {
     };
   }
   return global.__nexovaBankingDemoStore;
+}
+
+function deletedDemoTransactions() {
+  const store = demoStore();
+  return store.deletedTransactions ??= new Map();
+}
+
+export async function getDeletedTransactionsForUser(userId: string): Promise<DeletedBankingTransaction[]> {
+  if (adminDb) {
+    const snap = await adminDb.collection(DELETED_TRANSACTIONS).where("userId", "==", userId).get();
+    return snap.docs.map(doc => doc.data() as DeletedBankingTransaction);
+  }
+  return [...deletedDemoTransactions().values()].filter(tx => tx.userId === userId);
+}
+
+/** Remove a receipt, retaining a minimal synchronization tombstone. Balances are unchanged. */
+export async function deleteTransactionForUser(userId: string, transactionId: string): Promise<void> {
+  if (!transactionId || transactionId.includes("/")) throw new TransactionEditError("Transaction not found.", 404);
+  const prepare = (tx?: Transaction, deleted?: DeletedBankingTransaction) => {
+    if (deleted) {
+      if (deleted.userId !== userId) throw new TransactionEditError("Transaction not found.", 404);
+      return null; // A repeated request must not change the ledger again.
+    }
+    if (!tx || tx.userId !== userId) throw new TransactionEditError("Transaction not found.", 404);
+    return stripUndefined({ id: tx.id, userId, accountId: tx.accountId, deletedAt: new Date().toISOString(), novaBankTransactionId: tx.novaBankTransactionId, novaBankUserId: tx.novaBankUserId, novaBankAccountId: tx.novaBankAccountId });
+  };
+  if (adminDb) {
+    const db = adminDb;
+    await db.runTransaction(async write => {
+      const ref = db.collection(TRANSACTIONS).doc(transactionId);
+      const archive = db.collection(DELETED_TRANSACTIONS).doc(transactionId);
+      const [current, deleted] = await Promise.all([write.get(ref), write.get(archive)]);
+      const record = prepare(current.data() as Transaction | undefined, deleted.data() as DeletedBankingTransaction | undefined);
+      if (record) { write.set(archive, record); write.delete(ref); }
+    });
+    return;
+  }
+  const record = prepare(demoStore().transactions.get(transactionId), deletedDemoTransactions().get(transactionId));
+  if (record) { deletedDemoTransactions().set(transactionId, record); demoStore().transactions.delete(transactionId); }
 }
 
 export async function getAccountForUser(userId: string): Promise<Account | null> {
@@ -213,7 +256,13 @@ export async function importNovaBankLedger(userId: string, accountId: string, le
         const accountRef = db.collection(ACCOUNTS).doc(accountId);
         const account = (await write.get(accountRef)).data() as Account | undefined;
         const snapshots = await Promise.all(page.map(tx => write.get(db.collection(TRANSACTIONS).doc(tx.id))));
+        const deleted = await Promise.all(page.map(tx => write.get(db.collection(DELETED_TRANSACTIONS).doc(tx.id))));
         const fresh = page.filter((tx, index) => {
+          if (deleted[index].exists) {
+            const previous = deleted[index].data() as DeletedBankingTransaction;
+            if (previous.userId !== userId || previous.accountId !== accountId || previous.novaBankTransactionId !== tx.novaBankTransactionId || previous.novaBankUserId !== tx.novaBankUserId || previous.novaBankAccountId !== tx.novaBankAccountId) throw new Error("Deleted transaction ownership mismatch.");
+            return false;
+          }
           if (!snapshots[index].exists) return true;
           const previous = snapshots[index].data() as Transaction;
           if (previous.userId !== userId || previous.novaBankTransactionId !== tx.novaBankTransactionId || previous.novaBankUserId !== tx.novaBankUserId) throw new Error("Imported transaction ownership mismatch.");
@@ -226,7 +275,11 @@ export async function importNovaBankLedger(userId: string, accountId: string, le
       });
     } else {
       const store = demoStore();
-      const fresh = page.filter(tx => !store.transactions.has(tx.id));
+      const fresh = page.filter(tx => {
+        const deleted = deletedDemoTransactions().get(tx.id);
+        if (deleted && (deleted.userId !== userId || deleted.accountId !== accountId || deleted.novaBankTransactionId !== tx.novaBankTransactionId || deleted.novaBankUserId !== tx.novaBankUserId || deleted.novaBankAccountId !== tx.novaBankAccountId)) throw new Error("Deleted transaction ownership mismatch.");
+        return !store.transactions.has(tx.id) && !deleted;
+      });
       const account = store.accounts.get(accountId);
       const balance = prepare(account, fresh);
       if (fresh.length) store.accounts.set(accountId, { ...account!, balance });

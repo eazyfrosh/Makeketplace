@@ -351,6 +351,8 @@ export default function AdminBankingUserPage() {
                               })
                             }
                             onSaved={handleTransactionSaved}
+                            onDelete={() => callAction(`/api/banking/admin/users/${uid}/transactions/${encodeURIComponent(tx.id)}`, { method: "DELETE" })}
+                            onDeleted={(id) => setData(previous => previous ? { ...previous, transactions: previous.transactions.filter(transaction => transaction.id !== id) } : previous)}
                           />
                         </td>
                       </tr>

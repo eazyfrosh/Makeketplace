@@ -35,6 +35,81 @@ async function fixture() {
   return store;
 }
 
+test("deletion is owned, repeatable, keeps balances unchanged and leaves no editable receipt", async () => {
+  const store = await fixture();
+  await assert.rejects(store.deleteTransactionForUser("stranger", original.id), error => error.status === 404);
+  await assert.rejects(store.deleteTransactionForUser("owner", "missing"), error => error.status === 404);
+  await Promise.all([store.deleteTransactionForUser("owner", original.id), store.deleteTransactionForUser("owner", original.id)]);
+  assert.equal(await store.getTransactionById(original.id), null);
+  assert.equal((await store.getTransactionsForUser("owner")).length, 0);
+  assert.equal((await store.getAccountById(account.id)).balance, account.balance);
+  assert.equal((await store.getAccountById("primary-account")).balance, 400);
+  const tombstones = await store.getDeletedTransactionsForUser("owner");
+  assert.equal(tombstones.length, 1);
+  assert.equal(tombstones[0].description, undefined); // Only retain synchronization identifiers.
+  await assert.rejects(store.editTransactionForUser("owner", original.id, { amount: 5 }), error => error.status === 404);
+  await assert.rejects(store.deleteTransactionForUser("stranger", original.id), error => error.status === 404);
+});
+
+test("Firestore deletion commits the tombstone and receipt removal atomically, including concurrent retries", async () => {
+  const records = new Map([[`bankingTransactions/${original.id}`, { ...original }], [`bankingAccounts/${account.id}`, { ...account }]]);
+  let tail = Promise.resolve();
+  const db = { collection: name => ({ doc: id => `${name}/${id}` }), runTransaction(fn) {
+    const job = tail.then(async () => {
+      const changes = new Map();
+      const result = await fn({ get: async ref => ({ exists: records.has(ref), data: () => structuredClone(records.get(ref)) }), set: (ref, value) => changes.set(ref, value), delete: ref => changes.set(ref, null) });
+      for (const [key, value] of changes) value === null ? records.delete(key) : records.set(key, structuredClone(value));
+      return result;
+    }); tail = job.catch(() => {}); return job;
+  } };
+  const store = storeFor(db);
+  await Promise.all([store.deleteTransactionForUser("owner", original.id), store.deleteTransactionForUser("owner", original.id)]);
+  assert.equal(records.has(`bankingTransactions/${original.id}`), false);
+  assert.equal(records.get(`bankingDeletedTransactions/${original.id}`).accountId, account.id);
+  assert.equal(records.get(`bankingAccounts/${account.id}`).balance, account.balance);
+});
+
+test("deleting the final receipt does not trigger the legacy empty-starter balance repair", async () => {
+  const store = await fixture();
+  await store.createAccount({ ...account, id: "bacc_legacy", userId: "legacy", balance: 3045.18 });
+  await store.createTransaction({ ...original, id: "legacy-real-receipt", accountId: "bacc_legacy", userId: "legacy" });
+  await store.deleteTransactionForUser("legacy", "legacy-real-receipt");
+  await store.repairStarterBankingData("legacy");
+  assert.equal((await store.getAccountById("bacc_legacy")).balance, 3045.18);
+});
+
+test("delete routes enforce both sessions and ownership, return pending synchronization without undoing deletion", async () => {
+  const store = await fixture();
+  let caller = null, session = false, admin = null, calls = 0;
+  const deps = {
+    "next/server": { NextResponse: { json: (body, options) => Response.json(body, options) } },
+    "@/lib/banking/store": store, "@/lib/banking/transaction-edit": edit,
+    "@/lib/banking/verify-auth": { verifyCaller: async () => caller },
+    "@/lib/banking/session": { verifyBankingSession: async () => session },
+    "@/lib/licensing/verify-auth": { verifyAdminCaller: async () => admin },
+    "@/lib/banking/novabank-sync": { syncDeletedTransactionToNovaBank: async () => { calls++; return { novaBankSynced: false, syncWarning: "Synchronization pending." }; } },
+  };
+  const own = load("../src/app/api/banking/transactions/[txId]/route.ts", deps);
+  const support = load("../src/app/api/banking/admin/users/[uid]/transactions/[txId]/route.ts", deps);
+  const params = { params: Promise.resolve({ uid: "owner", txId: original.id }) };
+  const request = () => new Request("https://example.test/transaction", { method: "DELETE" });
+  assert.equal((await own.DELETE(request(), params)).status, 401);
+  caller = { uid: "owner" };
+  assert.equal((await own.DELETE(request(), params)).status, 401);
+  session = true; caller = { uid: "stranger" };
+  assert.equal((await own.DELETE(request(), params)).status, 404);
+  assert.equal((await support.DELETE(request(), params)).status, 403);
+  assert.equal(calls, 0);
+  caller = { uid: "owner" };
+  const response = await own.DELETE(request(), params);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).novaBankSynced, false);
+  assert.equal(await store.getTransactionById(original.id), null);
+  admin = { uid: "admin" };
+  assert.equal((await support.DELETE(request(), params)).status, 200);
+  assert.equal((await store.getAccountById(account.id)).balance, account.balance);
+});
+
 test("valid date/time and zero fee are accepted; malformed, negative, nonfinite and fractional fees are rejected", () => {
   const saved = edit.parseTransactionEdits({ createdAt: "2026-12-10T15:45:00.000Z", fee: 0, userId: "attacker", accountId: "other" });
   assert.equal(saved.fee, 0);

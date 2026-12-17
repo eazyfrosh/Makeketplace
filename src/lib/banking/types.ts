@@ -67,6 +67,12 @@ export type CardType = "virtual" | "physical";
 export type CardNetwork = "visa" | "mastercard" | "verve";
 export type CardStatus = "active" | "frozen" | "blocked";
 
+export interface TransactionDeleteResult {
+  deletedTransactionId: string;
+  novaBankSynced: boolean;
+  syncWarning: string | null;
+}
+
 export interface BankCard {
   id: string;
   userId: string;

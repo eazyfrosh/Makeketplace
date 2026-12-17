@@ -14,7 +14,7 @@ function fixture() {
     require: name => name === "server-only" ? {} : {
       parseProfilePhoto: value => value,
       getBankingProfile: async () => { if (fail) throw new Error("database unavailable"); return { email: "demo@example.test", firstName: "Demo", lastName: "User", ownerUserId: "owner", userId: "bank_demo" }; },
-      repairStarterBankingData: async () => {}, getAccountForUser: async () => ({ id: "account_demo", balance: 100 }), getAccountsForUser: async () => [], getTransactionsForUser: async () => [transaction], importNovaBankLedger: async () => 0,
+      repairStarterBankingData: async () => {}, getAccountForUser: async () => ({ id: "account_demo", balance: 100 }), getAccountsForUser: async () => [], getDeletedTransactionsForUser: async () => [], getTransactionsForUser: async () => [transaction], importNovaBankLedger: async () => 0,
     },
     fetch: async (url, options) => { calls.push({ url, options, body: JSON.parse(options.body) }); return { ok: true, json: async () => ({ token: "test-only-token", ledgerSyncVersion: 2, nativeLedger: { userId: "eazytool_bank_demo", accountId: "nova-account", currency: "USD", transactions: [] } }) }; },
   });

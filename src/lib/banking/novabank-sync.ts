@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getAccountForUser, getAccountsForUser, getBankingProfile, getTransactionsForUser, importNovaBankLedger, repairStarterBankingData, saveBankingProfilePhoto } from "@/lib/banking/store";
+import { getAccountForUser, getAccountsForUser, getBankingProfile, getTransactionsForUser, getDeletedTransactionsForUser, importNovaBankLedger, repairStarterBankingData, saveBankingProfilePhoto } from "@/lib/banking/store";
 import { parseProfilePhoto } from "@/lib/banking/profile-photo";
 import type { Account, TransactionType } from "@/lib/banking/types";
 
@@ -37,10 +37,12 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
     getAccountsForUser(userId),
     getTransactionsForUser(userId),
   ]);
+  const deletedTransactions = await getDeletedTransactionsForUser(userId);
   if (!account) return { ok: false, error: "The user's banking account could not be found." };
 
   try {
     const syncAccount = async (target: Account, primary: boolean) => {
+      const deleted = deletedTransactions.filter(tx => tx.accountId === target.id).map(tx => ({ id: tx.id, novaBankTransactionId: tx.novaBankTransactionId, novaBankUserId: tx.novaBankUserId, novaBankAccountId: tx.novaBankAccountId }));
       const response = await fetch(`${NOVABANK_APP_URL}/api/sso/provision`, {
         method: "POST",
         headers: {
@@ -51,6 +53,7 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
         signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           ledgerSyncVersion: primary ? 2 : 3,
+          ...(deleted.length ? { deletedTransactions: deleted } : {}),
           ...(!primary ? { ledgerAccount: { id: target.id, type: target.type, name: target.name, currency: target.currency, isPrimary: false } } : {}),
           ...(profile.ownerUserId ? { bankingProfileId: profile.userId } : {}),
           email: profile.email,
@@ -80,11 +83,12 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
           })),
         }),
       });
-      const data = (await response.json().catch(() => ({}))) as { token?: string; ledgerSyncVersion?: number; linkedAccountId?: string; nativeLedger?: unknown; profilePhoto?: unknown };
+      const data = (await response.json().catch(() => ({}))) as { token?: string; deletedTransactionIds?: string[]; ledgerSyncVersion?: number; linkedAccountId?: string; nativeLedger?: unknown; profilePhoto?: unknown };
       if (!response.ok || !data.token || data.ledgerSyncVersion !== (primary ? 2 : 3) || !data.nativeLedger || (!primary && data.linkedAccountId !== target.id)) {
         console.error("[banking/novabank-sync] provision failed", { status: response.status });
         throw new Error("NovaBank account synchronization was not acknowledged.");
       }
+      if (deleted.length && (!Array.isArray(data.deletedTransactionIds) || deleted.some(tx => !data.deletedTransactionIds!.includes(tx.id)))) throw new Error("NovaBank deletion synchronization was not acknowledged.");
       if (profile.ownerUserId && (data.nativeLedger as { userId?: unknown }).userId !== `eazytool_${profile.userId}`) throw new Error("NovaBank profile identity mismatch.");
       await importNovaBankLedger(userId, target.id, data.nativeLedger);
       const photo = parseProfilePhoto(data.profilePhoto);
@@ -118,6 +122,16 @@ export async function syncEditedTransactionToNovaBank(userId: string) {
     return { novaBankSynced: sync.ok, syncWarning: sync.ok ? null : warning };
   } catch {
     console.error("[banking/novabank-sync] edited transaction sync failed");
+    return { novaBankSynced: false, syncWarning: warning };
+  }
+}
+
+export async function syncDeletedTransactionToNovaBank(userId: string) {
+  const warning = "Deleted in EazyTool. NovaBank synchronization is pending; reopen the Banking Platform to retry.";
+  try {
+    const sync = await syncUserToNovaBank(userId);
+    return { novaBankSynced: sync.ok, syncWarning: sync.ok ? null : warning };
+  } catch {
     return { novaBankSynced: false, syncWarning: warning };
   }
 }
