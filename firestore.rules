@@ -57,6 +57,9 @@ service cloud.firestore {
     match /logisticsEmailNotifications/{notificationId} {
       allow read, write: if false;
     }
+    match /logisticsEmailPayloads/{notificationId} {
+      allow read, write: if false;
+    }
     match /logisticsEmailRateLimits/{userId} {
       allow read, write: if false;
     }

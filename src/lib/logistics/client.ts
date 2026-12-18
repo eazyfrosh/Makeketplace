@@ -2,18 +2,37 @@
 
 import { getAuthHeaders } from "@/lib/licensing/client-auth";
 import { prepareShipmentContentImage } from "@/lib/logistics/client-image";
-import type { Shipment, ShipmentEmailNotification, ShipmentMessage, TrackingEvent } from "@/lib/logistics/types";
+import type { Shipment, ShipmentEmailNotification, ShipmentEmailResult, ShipmentMessage, TrackingEvent } from "@/lib/logistics/types";
 import type { ShipmentFormValues } from "@/lib/logistics/validation";
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
+export class LogisticsEmailRequestError extends Error {
+  constructor(message: string, public readonly notStarted = false, public readonly notification?: ShipmentEmailNotification) { super(message); }
+}
+
+async function api<T>(path: string, init?: RequestInit, timeoutMs?: number): Promise<T> {
+  const controller = timeoutMs ? new AbortController() : null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const work = async () => {
   const headers = await getAuthHeaders();
+  if (controller?.signal.aborted) throw new LogisticsEmailRequestError("The email request timed out. Check its status before sending again.");
   const res = await fetch(path, {
     ...init,
+    ...(controller ? { signal: controller.signal } : {}),
     headers: { "Content-Type": "application/json", ...headers, ...(init?.headers ?? {}) },
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? "Request failed");
+  if (!res.ok) {
+    if (timeoutMs) throw new LogisticsEmailRequestError(data.error ?? "Email request failed. Please try again.", data.notStarted === true, data.notification);
+    throw new Error(data.error ?? "Request failed");
+  }
   return data as T;
+  };
+  if (!timeoutMs) return work();
+  try {
+    return await Promise.race([work(), new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => { controller!.abort(); reject(new LogisticsEmailRequestError("The email request timed out. Check its status before sending again.")); }, timeoutMs);
+    })]);
+  } finally { clearTimeout(timer); }
 }
 
 export function createShipment(values: ShipmentFormValues): Promise<{ shipment: Shipment }> {
@@ -76,12 +95,18 @@ export function sendShipmentMessage(id: string, text: string): Promise<{ message
 export function sendShipmentStatusEmail(
   id: string,
   input: { recipientEmail: string; recipientName: string; message: string; eventId?: string; requestId: string; recipientConfirmed: true },
-): Promise<{ notification: ShipmentEmailNotification; duplicate?: boolean }> {
-  return api(`/api/logistics/shipments/${id}/email`, { method: "POST", body: JSON.stringify(input) });
+): Promise<ShipmentEmailResult> {
+  return api(`/api/logistics/shipments/${encodeURIComponent(id)}/email`, { method: "POST", body: JSON.stringify(input) }, 20000);
 }
 
-export function getShipmentEmailNotifications(id: string): Promise<{ notifications: ShipmentEmailNotification[]; emailConfigured: boolean }> {
-  return api(`/api/logistics/shipments/${id}/email`);
+export function reconcileShipmentStatusEmail(id: string, requestId: string): Promise<ShipmentEmailResult> {
+  return api(`/api/logistics/shipments/${encodeURIComponent(id)}/email`, { method: "POST", body: JSON.stringify({ requestId, reconcile: true }) }, 20000);
+}
+
+export async function getShipmentEmailNotifications(id: string): Promise<{ notifications: ShipmentEmailNotification[]; emailConfigured: boolean }> {
+  const result = await api<{ notifications: ShipmentEmailNotification[]; emailConfigured: boolean }>(`/api/logistics/shipments/${encodeURIComponent(id)}/email`, undefined, 8000);
+  if (!Array.isArray(result.notifications) || typeof result.emailConfigured !== "boolean") throw new LogisticsEmailRequestError("Email status could not be loaded. Please try again.");
+  return result;
 }
 
 export function getAdminShipments(): Promise<{ shipments: Shipment[] }> {

@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import { useAuth } from "@/context/auth-context";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { ArrowLeft, Mail, MessageCircle, Pencil, PlusCircle, RefreshCw, Send } from "lucide-react";
-import { getShipment, addTrackingEvent, getShipmentEmailNotifications, getShipmentMessages, sendShipmentMessage, sendShipmentStatusEmail } from "@/lib/logistics/client";
+import { getShipment, addTrackingEvent, getShipmentEmailNotifications, getShipmentMessages, sendShipmentMessage, sendShipmentStatusEmail, reconcileShipmentStatusEmail, LogisticsEmailRequestError } from "@/lib/logistics/client";
 import { cn } from "@/lib/utils";
 import { CarrierThemeScope } from "@/components/logistics/carrier-theme-scope";
 import { CarrierLogo } from "@/components/logistics/carrier-logo";
@@ -138,6 +139,8 @@ function createEmailRequestId() {
 }
 
 function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: TrackingEvent[] }) {
+  const { user } = useAuth();
+  const storageKey = user?.uid ? `eazytool:shipment-email:${user.uid}:${shipment.id}` : null;
   const sortedEvents = [...events].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   const [recipientEmail, setRecipientEmail] = useState(shipment.receiver.email);
   const [recipientName, setRecipientName] = useState(shipment.receiver.name);
@@ -149,7 +152,16 @@ function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: T
   const [notifications, setNotifications] = useState<ShipmentEmailNotification[]>([]);
   const [historyError, setHistoryError] = useState("");
   const [uncertainSend, setUncertainSend] = useState(false);
-  const pendingRequest = useRef<{ recipientEmail: string; recipientName: string; message: string; eventId?: string; requestId: string; recipientConfirmed: true } | null>(null);
+  const [requestMessage, setRequestMessage] = useState("");
+  type EmailInput = Parameters<typeof sendShipmentStatusEmail>[1];
+  type PendingEmail = { requestId: string; input?: EmailInput };
+  const pendingRequest = useRef<PendingEmail | null>(null);
+  const sendingRef = useRef(false);
+
+  function remember(request: PendingEmail | null) {
+    pendingRequest.current = request;
+    if (storageKey) { try { if (request) sessionStorage.setItem(storageKey, JSON.stringify(request)); else sessionStorage.removeItem(storageKey); } catch { /* In-memory recovery still works when storage is disabled. */ } }
+  }
   const selectedEvent = sortedEvents.find((event) => event.id === eventId);
   const previewEvent: TrackingEvent = selectedEvent ?? {
     id: `current_${shipment.id}`,
@@ -171,7 +183,7 @@ function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: T
 
   const refreshEmailHistory = useCallback(async () => {
     const result = await getShipmentEmailNotifications(shipment.id);
-    setNotifications(result.notifications);
+    setNotifications(previous => result.notifications.map(item => previous.find(known => known.id === item.id && ["accepted", "sent"].includes(known.status)) ?? item));
     setEmailConfigured(result.emailConfigured);
     setHistoryError("");
     return result.notifications;
@@ -182,7 +194,27 @@ function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: T
     setConfirmed(false);
     setUncertainSend(false);
     pendingRequest.current = null;
-  }, [shipment.id, shipment.receiver.email]);
+    setRequestMessage("");
+    if (!storageKey) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null") as PendingEmail | null;
+      if (saved && /^logemail_[A-Za-z0-9_-]{12,120}$/.test(saved.requestId)) {
+        pendingRequest.current = saved; setUncertainSend(true);
+        if (saved.input) { setRecipientEmail(saved.input.recipientEmail); setRecipientName(saved.input.recipientName); setEmailMessage(saved.input.message); setEventId(saved.input.eventId ?? "current"); }
+      }
+    } catch { try { sessionStorage.removeItem(storageKey); } catch {} }
+  // A receiver edit must not discard an unresolved send's original identity.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  useEffect(() => {
+    const pending = pendingRequest.current;
+    const record = pending && notifications.find(item => item.id === pending.requestId);
+    if (record && ["accepted", "sent", "failed"].includes(record.status)) {
+      pendingRequest.current = null; setUncertainSend(false); setRequestMessage(""); setConfirmed(false);
+      if (storageKey) { try { sessionStorage.removeItem(storageKey); } catch {} }
+    }
+  }, [notifications, storageKey]);
 
   useEffect(() => {
     refreshEmailHistory().catch(() => {
@@ -195,13 +227,19 @@ function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: T
     if (sortedEvents[0] && !sortedEvents.some((event) => event.id === eventId)) setEventId(sortedEvents[0].id);
   }, [eventId, sortedEvents]);
 
-  async function handleSend() {
-    if (sending || !recipientEmail.trim() || !confirmed || emailConfigured !== true) return;
-    if (recipientEmail.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim())) {
+  async function handleSend(recoveryId?: string) {
+    if (sendingRef.current) return;
+    const wasPending = Boolean(recoveryId || pendingRequest.current);
+    if (!wasPending && (!recipientEmail.trim() || !confirmed || emailConfigured !== true)) return;
+    if (!wasPending && (recipientEmail.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim()))) {
       toast.error("Enter a valid recipient email address.");
       return;
     }
-    const request = pendingRequest.current ?? {
+    if (!wasPending && (!recipientName.trim() || !effectiveEmailMessage.trim())) {
+      toast.error("Enter the recipient name and email message before sending.");
+      return;
+    }
+    const input: EmailInput = {
       recipientEmail: recipientEmail.trim(),
       recipientName: recipientName.trim(),
       message: effectiveEmailMessage.trim(),
@@ -209,48 +247,41 @@ function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: T
       requestId: createEmailRequestId(),
       recipientConfirmed: true as const,
     };
-    pendingRequest.current = request;
+    const request: PendingEmail = recoveryId ? { requestId: recoveryId } : pendingRequest.current ?? { requestId: input.requestId, input };
+    remember(request);
+    sendingRef.current = true;
     setSending(true);
+    const apply = (record: ShipmentEmailNotification) => {
+      setNotifications(previous => [record, ...previous.filter(item => item.id !== record.id)]);
+      if (record.status === "failed") {
+        remember(null); setUncertainSend(false); setRequestMessage("");
+        toast.error(record.errorMessage || "The email was not accepted. Check the recipient or ask support to check the email sender.");
+      } else if (["accepted", "sent"].includes(record.status)) {
+        remember(null); setUncertainSend(false); setRequestMessage(""); setConfirmed(false);
+        toast.success(`Email accepted for delivery to ${record.recipientEmail}.`);
+      } else setUncertainSend(true);
+    };
     try {
-      const result = await sendShipmentStatusEmail(shipment.id, request);
-      if (result.notification.status === "failed") {
-        pendingRequest.current = null;
-        setUncertainSend(false);
-        toast.error("The email was not accepted. Check the recipient and try a new send.");
-      } else if (result.notification.status === "pending") {
-        setUncertainSend(true);
-        toast.message("The email request is still being processed. Retrying will check the same request.");
-      } else {
-        pendingRequest.current = null;
-        setUncertainSend(false);
-        setConfirmed(false);
-        toast.success(`Email accepted for delivery to ${request.recipientEmail}.`);
-      }
+      const result = request.input ? await sendShipmentStatusEmail(shipment.id, request.input) : await reconcileShipmentStatusEmail(shipment.id, request.requestId);
+      if (!result.notification || result.notification.id !== request.requestId) throw new Error("Invalid email status response.");
+      apply(result.notification);
+      if (result.notification.status === "pending") setRequestMessage(result.recovery?.message || "The provider has not confirmed this email yet. Wait 30 seconds, then check the same request.");
       await refreshEmailHistory().catch(() => setHistoryError("Email history could not be refreshed."));
     } catch (error) {
-      const message = error instanceof Error ? error.message : "";
-      if (["Enter a valid recipient email address.", "The selected tracking update was not found."].includes(message)) {
-        pendingRequest.current = null;
-        setUncertainSend(false);
-        toast.error(message);
-        return;
-      }
-      setUncertainSend(true);
-      const latest = await refreshEmailHistory().catch(() => [] as ShipmentEmailNotification[]);
-      const record = latest.find((item) => item.id === request.requestId);
-      if (record?.status === "failed") {
-        pendingRequest.current = null;
-        setUncertainSend(false);
-        toast.error("The email was not accepted. Please try a new send.");
-      } else if (record && record.status !== "pending") {
-        pendingRequest.current = null;
-        setUncertainSend(false);
-        setConfirmed(false);
-        toast.success(`Email accepted for delivery to ${request.recipientEmail}.`);
+      if (error instanceof LogisticsEmailRequestError && error.notification?.id === request.requestId && error.notification.status === "failed") apply(error.notification);
+      else if (error instanceof LogisticsEmailRequestError && error.notStarted && !wasPending) {
+        remember(null); setUncertainSend(false); setRequestMessage(""); toast.error(error.message);
       } else {
-        toast.error("We could not confirm this email request. Retry checks the same request to avoid sending it twice.");
+        setUncertainSend(true);
+        const message = error instanceof LogisticsEmailRequestError ? error.message : "This email could not be confirmed. Check the same request before sending again.";
+        setRequestMessage(message);
+        const latest = await refreshEmailHistory().catch(() => [] as ShipmentEmailNotification[]);
+        const record = latest.find(item => item.id === request.requestId);
+        if (record) apply(record);
+        else toast.error(message);
       }
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -265,22 +296,22 @@ function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: T
       </CardHeader>
       <CardContent>
         {emailConfigured === false && <p className="mb-4 rounded-xl border border-amber-300/50 bg-amber-50 p-3 text-sm text-amber-900">Email sending is not configured yet. You can preview the message, but sending is unavailable.</p>}
-        {emailConfigured === null && <p className="mb-4 rounded-xl border border-foreground/10 p-3 text-sm text-foreground/60">Checking email setup…</p>}
+        {emailConfigured === null && !historyError && <p className="mb-4 rounded-xl border border-foreground/10 p-3 text-sm text-foreground/60">Checking email setup…</p>}
         {historyError && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/50 bg-amber-50 p-3 text-sm text-amber-900"><span>{historyError}</span><Button type="button" size="sm" variant="outline" onClick={() => void refreshEmailHistory().catch(() => setHistoryError("Email setup and history could not be checked."))}>Try again</Button></div>}
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div className="space-y-4">
             <div>
               <Label htmlFor={`recipient-email-${shipment.id}`}>Recipient email</Label>
-              <Input id={`recipient-email-${shipment.id}`} type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} placeholder="customer@example.com" autoComplete="email" disabled={uncertainSend} />
+              <Input id={`recipient-email-${shipment.id}`} type="email" value={recipientEmail} onChange={(event) => setRecipientEmail(event.target.value)} placeholder="customer@example.com" autoComplete="email" disabled={sending || uncertainSend} />
               <p className="mt-1.5 text-xs text-foreground/45">The receiver&apos;s email is filled in automatically, but you can change it.</p>
             </div>
             <div>
               <Label htmlFor={`recipient-name-${shipment.id}`}>Recipient name</Label>
-              <Input id={`recipient-name-${shipment.id}`} value={recipientName} onChange={(event) => setRecipientName(event.target.value)} placeholder="Customer name" maxLength={120} disabled={uncertainSend} />
+              <Input id={`recipient-name-${shipment.id}`} value={recipientName} onChange={(event) => setRecipientName(event.target.value)} placeholder="Customer name" maxLength={120} disabled={sending || uncertainSend} />
             </div>
             <div>
               <Label htmlFor={`tracking-update-${shipment.id}`}>Tracking update</Label>
-              <Select id={`tracking-update-${shipment.id}`} value={eventId} onChange={(event) => setEventId(event.target.value)} disabled={uncertainSend}>
+              <Select id={`tracking-update-${shipment.id}`} value={eventId} onChange={(event) => setEventId(event.target.value)} disabled={sending || uncertainSend}>
                 {sortedEvents.length === 0 ? (
                   <option value="current">Current status — {STATUS_LABELS[shipment.status]}</option>
                 ) : (
@@ -290,22 +321,22 @@ function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: T
             </div>
             <div>
               <Label htmlFor={`email-message-${shipment.id}`}>Email message</Label>
-              <Textarea id={`email-message-${shipment.id}`} rows={4} value={effectiveEmailMessage} onChange={(event) => setEmailMessage(event.target.value)} maxLength={2000} disabled={uncertainSend} />
+              <Textarea id={`email-message-${shipment.id}`} rows={4} value={effectiveEmailMessage} onChange={(event) => setEmailMessage(event.target.value)} maxLength={2000} disabled={sending || uncertainSend} />
               <p className="mt-1 text-xs text-foreground/45">This message appears in the email and its preview.</p>
             </div>
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-foreground/10 bg-black/[0.02] p-3.5 dark:bg-white/[0.03]">
-              <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-0.5 size-4 accent-[var(--carrier-primary)]" />
+              <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={sending || uncertainSend} className="mt-0.5 size-4 accent-[var(--carrier-primary)]" />
               <span className="text-xs leading-5 text-foreground/65">I confirm this recipient is connected to the shipment and can receive its status updates.</span>
             </label>
-            {uncertainSend && <p className="text-xs leading-5 text-amber-700">The last request has not been confirmed. Checking it again uses the same request so it cannot send a duplicate email.</p>}
-            <Button type="button" variant="carrier" className="w-full sm:w-auto" disabled={sending || !confirmed || !recipientEmail.trim() || emailConfigured !== true} onClick={handleSend}>
-              {sending ? <><span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> Checking…</> : <><Send size={15} /> {uncertainSend ? "Check the same email request" : "Send status email"}</>}
+            {uncertainSend && <div role="status" className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-5 text-amber-800 dark:text-amber-200"><p>{requestMessage || "This email has not been confirmed yet. Check the same saved request before sending again."}</p><p>Checks keep the original message and request ID to prevent duplicate email.</p><p className="break-all font-mono">Request: {pendingRequest.current?.requestId}</p></div>}
+            <Button type="button" variant="carrier" className="w-full sm:w-auto" disabled={sending || (!uncertainSend && (!confirmed || !recipientEmail.trim() || emailConfigured !== true))} onClick={() => void handleSend()}>
+              {sending ? <><span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> {uncertainSend ? "Checking status…" : "Sending…"}</> : <><Send size={15} /> {uncertainSend ? "Check email status" : "Send status email"}</>}
             </Button>
             <p className="text-xs leading-5 text-foreground/50">An accepted email is handed to the email provider. This does not confirm that it reached the inbox.</p>
           </div>
 
           <div className="min-w-0 overflow-hidden rounded-2xl border border-foreground/10 bg-white text-slate-900 shadow-sm">
-            <div className="border-b border-slate-200 px-4 py-3 text-xs text-slate-600"><span className="font-semibold">Email preview</span><span className="mt-1 block break-words">Subject: {preview.subject}</span></div>
+            <div className="border-b border-slate-200 px-4 py-3 text-xs text-slate-600"><span className="font-semibold">Email preview</span><span className="mt-1 block break-words">Subject: {preview.subject}</span>{uncertainSend && <p className="mt-2">Status checks use the saved original email. This preview shows the current shipment details.</p>}</div>
             <iframe title="Shipment status email preview" srcDoc={preview.html} sandbox="" referrerPolicy="no-referrer" className="h-[650px] w-full bg-white" />
           </div>
         </div>
@@ -318,8 +349,8 @@ function ShipmentEmailCard({ shipment, events }: { shipment: Shipment; events: T
             <ul className="mt-3 space-y-2">
               {notifications.slice(0, 10).map((notification) => (
                 <li key={notification.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-foreground/10 p-3 text-xs">
-                  <div className="min-w-0"><p className="break-all font-medium">{notification.recipientEmail}</p><p className="mt-1 text-foreground/50">{new Date(notification.createdAt).toLocaleString()} · {STATUS_LABELS[notification.shipmentStatus]}</p></div>
-                  <span className="rounded-full bg-black/5 px-2.5 py-1 font-semibold dark:bg-white/10">{notification.status === "pending" ? "Processing" : notification.status === "failed" ? "Failed" : "Accepted for delivery"}</span>
+                  <div className="min-w-0"><p className="break-all font-medium">{notification.recipientEmail}</p><p className="mt-1 text-foreground/50">{new Date(notification.createdAt).toLocaleString()} · {STATUS_LABELS[notification.shipmentStatus]}</p>{notification.errorMessage && <p className="mt-2 max-w-lg text-red-700 dark:text-red-300">{notification.errorMessage}</p>}{notification.status === "pending" && <p className="mt-1 break-all font-mono text-foreground/50">{notification.id}</p>}</div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-black/5 px-2.5 py-1 font-semibold dark:bg-white/10">{notification.status === "pending" ? "Awaiting confirmation" : notification.status === "failed" ? "Failed" : "Accepted for delivery"}</span>{notification.status === "pending" && <Button type="button" variant="outline" size="sm" disabled={sending} onClick={() => void handleSend(notification.id)}>Check status</Button>}</div>
                 </li>
               ))}
             </ul>

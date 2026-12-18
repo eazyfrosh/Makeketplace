@@ -3,7 +3,7 @@
 // marketplace or the licensing system already uses.
 import { adminDb, isAdminDbConfigured } from "@/lib/licensing/admin-db";
 import { createHash } from "node:crypto";
-import type { Shipment, ShipmentEmailNotification, ShipmentMessage, TrackingEvent } from "@/lib/logistics/types";
+import type { Shipment, ShipmentEmailNotification, ShipmentEmailPayload, ShipmentMessage, TrackingEvent } from "@/lib/logistics/types";
 
 export const isLogisticsBackendDurable = isAdminDbConfigured;
 
@@ -11,6 +11,7 @@ const SHIPMENTS = "logisticsShipments";
 const EVENTS = "logisticsTrackingEvents";
 const MESSAGES = "logisticsMessages";
 const EMAILS = "logisticsEmailNotifications";
+const EMAIL_PAYLOADS = "logisticsEmailPayloads";
 const EMAIL_LIMITS = "logisticsEmailRateLimits";
 const PUBLIC_EMAIL_ATTEMPTS = "logisticsPublicEmailAttempts";
 
@@ -21,6 +22,7 @@ declare global {
         events: Map<string, TrackingEvent>;
         messages: Map<string, ShipmentMessage>;
         emails: Map<string, ShipmentEmailNotification>;
+        emailPayloads?: Map<string, ShipmentEmailPayload>;
         emailLimits: Map<string, { windowStartedAt: number; count: number }>;
         publicEmailAttempts: Map<string, { windowStartedAt: number; count: number }>;
       }
@@ -32,6 +34,7 @@ function demoStore() {
     global.__nexovaLogisticsDemoStore = { shipments: new Map(), events: new Map(), messages: new Map(), emails: new Map(), emailLimits: new Map(), publicEmailAttempts: new Map() };
   }
   global.__nexovaLogisticsDemoStore.emails ??= new Map();
+  global.__nexovaLogisticsDemoStore.emailPayloads ??= new Map();
   global.__nexovaLogisticsDemoStore.emailLimits ??= new Map();
   global.__nexovaLogisticsDemoStore.publicEmailAttempts ??= new Map();
   return global.__nexovaLogisticsDemoStore;
@@ -128,12 +131,14 @@ export async function getMessagesForShipment(shipmentId: string): Promise<Shipme
 export async function claimShipmentEmailSend(
   notification: ShipmentEmailNotification,
   options?: { limitKey?: string; maximum?: number },
+  payload?: ShipmentEmailPayload,
 ): Promise<"claimed" | "duplicate"> {
   const configuredMaximum = Number(options?.maximum ?? process.env.LOGISTICS_EMAIL_RATE_LIMIT ?? 10);
   const maximum = Number.isSafeInteger(configuredMaximum) ? Math.max(1, Math.min(100, configuredMaximum)) : 10;
   const limitKey = options?.limitKey ?? notification.userId;
   if (adminDb) {
     const notificationRef = adminDb.collection(EMAILS).doc(notification.id);
+    const payloadRef = adminDb.collection(EMAIL_PAYLOADS).doc(notification.id);
     const limitRef = adminDb.collection(EMAIL_LIMITS).doc(limitKey);
     return adminDb.runTransaction(async (transaction) => {
       const [existing, limitSnapshot] = await Promise.all([transaction.get(notificationRef), transaction.get(limitRef)]);
@@ -147,6 +152,7 @@ export async function claimShipmentEmailSend(
       if (count >= maximum) throw new Error("LOGISTICS_EMAIL_RATE_LIMITED");
 
       transaction.create(notificationRef, stripUndefined(notification));
+      if (payload) transaction.create(payloadRef, stripUndefined(payload));
       transaction.set(limitRef, { windowStartedAt: inWindow ? previous?.windowStartedAt : now, count: count + 1, updatedAt: notification.createdAt });
       return "claimed";
     });
@@ -160,6 +166,7 @@ export async function claimShipmentEmailSend(
   const count = inWindow ? previous!.count : 0;
   if (count >= maximum) throw new Error("LOGISTICS_EMAIL_RATE_LIMITED");
   store.emails.set(notification.id, notification);
+  if (payload) store.emailPayloads!.set(notification.id, stripUndefined(payload));
   store.emailLimits.set(limitKey, { windowStartedAt: inWindow ? previous!.windowStartedAt : now, count: count + 1 });
   return "claimed";
 }
@@ -200,6 +207,15 @@ export async function getShipmentEmailNotification(id: string): Promise<Shipment
   return demoStore().emails.get(id) ?? null;
 }
 
+export async function getShipmentEmailPayload(id: string): Promise<ShipmentEmailPayload | null> {
+  if (adminDb) {
+    const snapshot = await adminDb.collection(EMAIL_PAYLOADS).doc(id).get();
+    return snapshot.exists ? snapshot.data() as ShipmentEmailPayload : null;
+  }
+  const payload = demoStore().emailPayloads!.get(id);
+  return payload ? stripUndefined(payload) : null;
+}
+
 export async function claimPendingShipmentEmailRetry(id: string): Promise<boolean> {
   const now = Date.now();
   const eligible = (notification: ShipmentEmailNotification | null) => {
@@ -229,11 +245,21 @@ export async function claimPendingShipmentEmailRetry(id: string): Promise<boolea
 }
 
 export async function updateShipmentEmailNotification(notification: ShipmentEmailNotification): Promise<void> {
+  const merge = (current?: ShipmentEmailNotification) => {
+    if (!current || current.userId !== notification.userId || current.shipmentId !== notification.shipmentId || current.recipientEmail !== notification.recipientEmail) throw new Error("LOGISTICS_EMAIL_REFERENCE_CONFLICT");
+    if (["accepted", "sent"].includes(current.status) && !["accepted", "sent"].includes(notification.status)) return current;
+    return { ...current, ...notification };
+  };
   if (adminDb) {
-    await adminDb.collection(EMAILS).doc(notification.id).set(stripUndefined(notification));
+    const db = adminDb;
+    const ref = db.collection(EMAILS).doc(notification.id);
+    await db.runTransaction(async transaction => {
+      const current = (await transaction.get(ref)).data() as ShipmentEmailNotification | undefined;
+      transaction.set(ref, stripUndefined(merge(current)));
+    });
     return;
   }
-  demoStore().emails.set(notification.id, notification);
+  demoStore().emails.set(notification.id, merge(demoStore().emails.get(notification.id)));
 }
 
 export async function getShipmentEmails(shipmentId: string, userId: string): Promise<ShipmentEmailNotification[]> {

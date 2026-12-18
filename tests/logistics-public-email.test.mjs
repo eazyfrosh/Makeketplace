@@ -136,9 +136,10 @@ test("invalid-address rate limit cannot block the real recipient", async () => {
 
 class EmailProviderRejectedError extends Error {}
 
-function emailService({ claim, retry = async () => false, existing = null, send, update = async () => {} }) {
+function emailService({ claim, retry = async () => false, existing = null, send, update = async () => {}, snapshots = true }) {
   let sendCount = 0;
   let updateCount = 0;
+  let savedPayload = null;
   const service = loadModule("../src/lib/logistics/email-service.ts", {
     "server-only": {},
     "node:crypto": nodeRequire("node:crypto"),
@@ -152,7 +153,8 @@ function emailService({ claim, retry = async () => false, existing = null, send,
       TRACKNOVA_EMAIL_LOGO_URL: "https://www.eazytool.app/services/logistics/tracknova-email-logo.png",
     },
     "@/lib/logistics/store": {
-      claimShipmentEmailSend: claim,
+      claimShipmentEmailSend: async (...args) => { const result = await claim(...args); if (result === "claimed" && snapshots) savedPayload = args[2]; return result; },
+      getShipmentEmailPayload: async () => savedPayload ? Object.fromEntries(Object.entries({ ...savedPayload, attachments: savedPayload.attachments.map(attachment => Object.fromEntries(Object.entries(attachment).reverse())) }).reverse()) : null,
       claimPendingShipmentEmailRetry: retry,
       getShipmentEmailNotification: async () => typeof existing === "function" ? existing() : existing,
       updateShipmentEmailNotification: async (value) => { updateCount++; return update(value); },
@@ -164,6 +166,7 @@ function emailService({ claim, retry = async () => false, existing = null, send,
 const notification = {
   id: "logemail_123456789012", userId: shipment.userId, shipmentId: shipment.id,
   eventId: event.id, recipientEmail: shipment.receiver.email, status: "pending",
+  createdAt: new Date(Date.now() - 40000).toISOString(), lastAttemptAt: new Date(Date.now() - 40000).toISOString(),
 };
 const rendered = { subject: "Shipment update", html: "<p>Update</p>", text: "Update" };
 
@@ -184,7 +187,7 @@ test("shipment email embeds the TrackNova logo while the browser preview keeps t
   assert.equal(sent.attachments[0].contentType, "image/png");
 });
 
-test("provider acceptance followed by a failed status save remains pending and cannot resend on duplicate", async () => {
+test("provider acceptance remains truthful after a failed status save and duplicate cannot start a new delivery", async () => {
   let claimed = false;
   const { service, sendCount } = emailService({
     claim: async () => { if (claimed) return "duplicate"; claimed = true; return "claimed"; },
@@ -194,7 +197,7 @@ test("provider acceptance followed by a failed status save remains pending and c
   });
   const first = await service.submitShipmentEmail(notification, rendered);
   const second = await service.submitShipmentEmail(notification, rendered);
-  assert.equal(first.notification.status, "pending");
+  assert.equal(first.notification.status, "accepted");
   assert.equal(second.duplicate, true);
   assert.equal(sendCount(), 1);
 });
@@ -243,6 +246,7 @@ test("a pending request can reconcile with the same provider idempotency key", a
 test("a changed email body cannot retry with the original idempotency key", async () => {
   let claimedNotification = null;
   const { service, sendCount } = emailService({
+    snapshots: false,
     claim: async (value) => { if (claimedNotification) return "duplicate"; claimedNotification = value; return "claimed"; },
     existing: () => claimedNotification,
     retry: async () => true,
@@ -251,7 +255,33 @@ test("a changed email body cannot retry with the original idempotency key", asyn
   await service.submitShipmentEmail(notification, rendered);
   const result = await service.submitShipmentEmail(notification, { ...rendered, html: "<p>Changed</p>" });
   assert.equal(result.notification.status, "pending");
+  assert.equal(result.recovery.state, "review");
   assert.equal(sendCount(), 1);
+});
+
+test("saved payload recovers after a template, sender, or shipment edit using the exact original message and key", async () => {
+  let current = null;
+  const payloads = [];
+  const { service } = emailService({
+    claim: async record => { if (current) return "duplicate"; current = record; return "claimed"; },
+    existing: () => current, retry: async () => true,
+    send: async payload => { payloads.push(payload); if (payloads.length === 1) throw Error("timeout"); return { id: "same-provider-message" }; },
+  });
+  await service.submitShipmentEmail(notification, rendered);
+  const recovered = await service.submitShipmentEmail(notification, { ...rendered, html: "<p>Changed template</p>", subject: "Changed subject" });
+  assert.equal(recovered.notification.status, "accepted");
+  assert.equal(payloads[0].html, payloads[1].html);
+  assert.equal(payloads[0].subject, payloads[1].subject);
+  assert.equal(payloads[0].idempotencyKey, payloads[1].idempotencyKey);
+});
+
+test("expired or legacy requests without a matching original payload require review and never resend", async () => {
+  const { service, sendCount } = emailService({ claim: async () => "duplicate", retry: async () => true, existing: notification, send: async () => ({id:"must-not-send"}) });
+  for (const record of [notification, { ...notification, createdAt: new Date(Date.now() - 24*60*60*1000).toISOString() }]) {
+    const result = await service.reconcileShipmentEmail(record);
+    assert.equal(result.recovery.state, "review");
+  }
+  assert.equal(sendCount(), 0);
 });
 
 test("a reused request reference for a different recipient cannot send", async () => {

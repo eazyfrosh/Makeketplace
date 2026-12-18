@@ -126,6 +126,22 @@ export interface ShipmentMessage {
 
 export type ShipmentEmailStatus = "pending" | "accepted" | "sent" | "failed";
 
+/** Server-only immutable message; stored separately from user-visible history. */
+export interface ShipmentEmailPayload {
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  attachments: { path: string; filename: string; contentId: string; contentType: string }[];
+}
+
+export interface ShipmentEmailResult {
+  notification: ShipmentEmailNotification;
+  duplicate: boolean;
+  recovery?: { state: "wait" | "review"; message: string; retryAfterSeconds?: number };
+}
+
 export interface ShipmentEmailNotification {
   id: string;
   userId: string;
@@ -141,6 +157,7 @@ export interface ShipmentEmailNotification {
   providerMessageId?: string;
   status: ShipmentEmailStatus;
   errorMessage?: string;
+  errorCode?: string;
   lastAttemptAt?: string;
   createdAt: string;
   updatedAt: string;
