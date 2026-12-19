@@ -6,13 +6,13 @@ import { verifySecret } from "@/lib/banking/crypto";
 import { generateReference } from "@/lib/banking/format";
 import {
   checkAndRecordPinAttempt,
-  createTransaction,
+  commitOutgoingBankingTransfer,
   getAccountForUser,
   getBankingProfile,
   resetPinAttempts,
-  updateAccount,
 } from "@/lib/banking/store";
 import type { Transaction } from "@/lib/banking/types";
+import { TransactionEditError } from "@/lib/banking/transaction-edit";
 
 type TransferKind = "internal" | "bank" | "international";
 
@@ -84,8 +84,6 @@ export async function POST(request: Request) {
   const status: Transaction["status"] = body.kind === "internal" ? "completed" : "pending";
   const reference = generateReference();
 
-  await updateAccount({ ...account, balance: Math.round((account.balance - total) * 100) / 100 });
-
   const tx: Transaction = {
     id: `btx_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
     userId: caller.uid,
@@ -103,7 +101,8 @@ export async function POST(request: Request) {
     fee,
     createdAt: new Date().toISOString(),
   };
-  await createTransaction(tx);
+  try { await commitOutgoingBankingTransfer(tx); }
+  catch (error) { return NextResponse.json({ error: error instanceof TransactionEditError ? error.message : "Transfer could not be completed." }, { status: error instanceof TransactionEditError ? error.status : 503 }); }
 
   return NextResponse.json({ reference, status, fee });
 }

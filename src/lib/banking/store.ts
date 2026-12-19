@@ -5,7 +5,7 @@
 // licensing system was, reusing only the parts of Novaofficial that are
 // pure Node logic (crypto.ts, the rate-limit shape).
 import { adminDb, isAdminDbConfigured } from "@/lib/licensing/admin-db";
-import type { Account, BankCard, BankingProfile, Transaction } from "@/lib/banking/types";
+import type { Account, AccountStatus, BankCard, BankingProfile, Transaction } from "@/lib/banking/types";
 import { getBankingIdentity } from "@/lib/banking/identity";
 import { applyTransactionEdits, transactionBalanceDelta, TransactionEditError, type TransactionEdits } from "@/lib/banking/transaction-edit";
 import { importedContribution, novaBankImportRecords } from "@/lib/banking/novabank-ledger";
@@ -164,6 +164,56 @@ export async function updateAccount(account: Account): Promise<void> {
     return;
   }
   demoStore().accounts.set(account.id, account);
+}
+
+/** Patch only status, and order connector updates without overwriting a concurrent balance change. */
+export async function setBankingAccountStatus(userId: string, accountId: string, status: AccountStatus, admin = false): Promise<Account> {
+  if (!["active", "frozen", "closed"].includes(status) || (!admin && status === "closed")) throw new TransactionEditError("Invalid account status.");
+  const prepare = (account?: Account) => {
+    if (!account || account.userId !== userId) throw new TransactionEditError("Account not found.", 404);
+    if (!admin && account.status === "closed") throw new TransactionEditError("This account is closed. Contact support.");
+    if (account.status === status && Number.isSafeInteger(account.statusRevision) && account.statusRevision! > 0) return account;
+    return { ...account, status, statusRevision: Math.max(Date.now(), (account.statusRevision ?? 0) + 1) };
+  };
+  if (adminDb) {
+    const db = adminDb;
+    return db.runTransaction(async write => {
+      const ref = db.collection(ACCOUNTS).doc(accountId);
+      const account = prepare((await write.get(ref)).data() as Account | undefined);
+      write.update(ref, { status: account.status, statusRevision: account.statusRevision });
+      return account;
+    });
+  }
+  const account = prepare(demoStore().accounts.get(accountId));
+  demoStore().accounts.set(accountId, account);
+  return account;
+}
+
+/** Status and balance must be checked in the same transaction as the outgoing debit. */
+export async function commitOutgoingBankingTransfer(tx: Transaction): Promise<void> {
+  const prepare = (account?: Account) => {
+    if (!account || account.userId !== tx.userId) throw new TransactionEditError("Account not found.", 404);
+    if (account.status !== "active") throw new TransactionEditError(`Your account is ${account.status}. Transfers are unavailable.`);
+    const total = Math.round((tx.amount + (tx.fee ?? 0)) * 100);
+    if (tx.direction !== "debit" || !Number.isSafeInteger(total) || total <= 0) throw new TransactionEditError("Invalid transfer amount.");
+    const balance = Math.round(account.balance * 100) - total;
+    if (balance < 0) throw new TransactionEditError("Insufficient balance.");
+    return balance / 100;
+  };
+  if (adminDb) {
+    const db = adminDb;
+    await db.runTransaction(async write => {
+      const ref = db.collection(ACCOUNTS).doc(tx.accountId);
+      const balance = prepare((await write.get(ref)).data() as Account | undefined);
+      write.update(ref, { balance });
+      write.create(db.collection(TRANSACTIONS).doc(tx.id), stripUndefined(tx));
+    });
+    return;
+  }
+  const account = demoStore().accounts.get(tx.accountId);
+  const balance = prepare(account);
+  demoStore().accounts.set(tx.accountId, { ...account!, balance });
+  demoStore().transactions.set(tx.id, tx);
 }
 
 export async function getCardForUser(userId: string): Promise<BankCard | null> {

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 
 import { verifyCaller } from "@/lib/banking/verify-auth";
 import { verifyBankingSession } from "@/lib/banking/session";
-import { getAccountForUser, updateAccount } from "@/lib/banking/store";
+import { getAccountForUser, setBankingAccountStatus } from "@/lib/banking/store";
+import { syncAccountStatusToNovaBank } from "@/lib/banking/novabank-sync";
+import { TransactionEditError } from "@/lib/banking/transaction-edit";
 import type { AccountStatus } from "@/lib/banking/types";
 
 /**
@@ -29,6 +31,11 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "This account is closed. Contact support." }, { status: 400 });
   }
 
-  await updateAccount({ ...account, status });
-  return NextResponse.json({ status });
+  try {
+    const updated = await setBankingAccountStatus(caller.uid, account.id, status);
+    const sync = await syncAccountStatusToNovaBank(caller.uid);
+    return NextResponse.json({ status: updated.status, ...sync });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof TransactionEditError ? error.message : "Account status could not be saved. Please refresh and try again." }, { status: error instanceof TransactionEditError ? error.status : 503 });
+  }
 }

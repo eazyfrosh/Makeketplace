@@ -42,6 +42,9 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
 
   try {
     const syncAccount = async (target: Account, primary: boolean) => {
+      // Untouched legacy active accounts must not unfreeze a NovaBank-admin freeze.
+      const accountStatus = target.statusRevision !== undefined || (target.status !== undefined && target.status !== "active")
+        ? { status: target.status ?? "active", revision: target.statusRevision ?? 0 } : undefined;
       const deleted = deletedTransactions.filter(tx => tx.accountId === target.id).map(tx => ({ id: tx.id, novaBankTransactionId: tx.novaBankTransactionId, novaBankUserId: tx.novaBankUserId, novaBankAccountId: tx.novaBankAccountId }));
       const response = await fetch(`${NOVABANK_APP_URL}/api/sso/provision`, {
         method: "POST",
@@ -53,6 +56,7 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
         signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           ledgerSyncVersion: primary ? 2 : 3,
+          ...(accountStatus ? { accountStatus } : {}),
           ...(deleted.length ? { deletedTransactions: deleted } : {}),
           ...(!primary ? { ledgerAccount: { id: target.id, type: target.type, name: target.name, currency: target.currency, isPrimary: false } } : {}),
           ...(profile.ownerUserId ? { bankingProfileId: profile.userId } : {}),
@@ -83,11 +87,12 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
           })),
         }),
       });
-      const data = (await response.json().catch(() => ({}))) as { token?: string; deletedTransactionIds?: string[]; ledgerSyncVersion?: number; linkedAccountId?: string; nativeLedger?: unknown; profilePhoto?: unknown };
+      const data = (await response.json().catch(() => ({}))) as { token?: string; accountStatus?: { status?: string; revision?: number }; deletedTransactionIds?: string[]; ledgerSyncVersion?: number; linkedAccountId?: string; nativeLedger?: unknown; profilePhoto?: unknown };
       if (!response.ok || !data.token || data.ledgerSyncVersion !== (primary ? 2 : 3) || !data.nativeLedger || (!primary && data.linkedAccountId !== target.id)) {
         console.error("[banking/novabank-sync] provision failed", { status: response.status });
         throw new Error("NovaBank account synchronization was not acknowledged.");
       }
+      if (accountStatus && (data.accountStatus?.status !== accountStatus.status || data.accountStatus.revision !== accountStatus.revision)) throw new Error("NovaBank account status was not acknowledged.");
       if (deleted.length && (!Array.isArray(data.deletedTransactionIds) || deleted.some(tx => !data.deletedTransactionIds!.includes(tx.id)))) throw new Error("NovaBank deletion synchronization was not acknowledged.");
       if (profile.ownerUserId && (data.nativeLedger as { userId?: unknown }).userId !== `eazytool_${profile.userId}`) throw new Error("NovaBank profile identity mismatch.");
       await importNovaBankLedger(userId, target.id, data.nativeLedger);
@@ -107,6 +112,15 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
   } catch (error) {
     console.error("[banking/novabank-sync] request failed", { code: error instanceof Error ? error.name : "UNKNOWN" });
     return { ok: false, error: "NovaBank synchronization did not finish. Refresh the Banking Platform to reconcile the latest transactions." };
+  }
+}
+
+export async function syncAccountStatusToNovaBank(userId: string) {
+  try {
+    const result = await syncUserToNovaBank(userId);
+    return { novaBankSynced: result.ok, syncWarning: result.ok ? null : "Status saved in EazyTool, but NovaBank has not confirmed the change. Refresh this page to retry synchronization." };
+  } catch {
+    return { novaBankSynced: false, syncWarning: "Status saved in EazyTool. NovaBank synchronization is pending; refresh this page to retry." };
   }
 }
 

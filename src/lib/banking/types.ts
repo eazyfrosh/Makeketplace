@@ -11,7 +11,14 @@ export interface Account {
   currency: string;
   isPrimary: boolean;
   status: AccountStatus;
+  statusRevision?: number;
   createdAt: string;
+}
+
+export interface AccountStatusResult {
+  status: AccountStatus;
+  novaBankSynced: boolean;
+  syncWarning: string | null;
 }
 
 export type TransactionType =

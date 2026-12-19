@@ -107,7 +107,7 @@ export function setPin(pin: string, currentPin?: string): Promise<{ ok: true }> 
   return api("/api/banking/pin", { method: "POST", body: JSON.stringify({ pin, currentPin }) });
 }
 
-export function setAccountStatus(status: Extract<AccountStatus, "active" | "frozen">): Promise<{ status: string }> {
+export function setAccountStatus(status: Extract<AccountStatus, "active" | "frozen">): Promise<import("./types").AccountStatusResult> {
   return api("/api/banking/account/status", { method: "PATCH", body: JSON.stringify({ status }) });
 }
 

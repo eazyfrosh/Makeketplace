@@ -72,8 +72,9 @@ export default function BankingSettingsPage() {
     const next = data.account.status === "frozen" ? "active" : "frozen";
     setTogglingAccount(true);
     try {
-      await setAccountStatus(next);
-      toast.success(next === "frozen" ? "Account frozen." : "Account unfrozen.");
+      const result = await setAccountStatus(next);
+      if (result.novaBankSynced) toast.success(next === "frozen" ? "Account frozen on EazyTool and NovaBank." : "Account unfrozen on EazyTool and NovaBank.");
+      else toast.warning(result.syncWarning || "Status saved in EazyTool. NovaBank synchronization is pending.");
       await reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update account.");
@@ -181,6 +182,7 @@ export default function BankingSettingsPage() {
       ) : (
         data && (
           <>
+            {data.syncWarning && <div role="alert" className="mt-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm"><p>{data.syncWarning}</p><Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void reload()}>Retry synchronization</Button></div>}
             <Card className="mt-8">
               <CardHeader>
                 <CardTitle className="text-base">Profile</CardTitle>

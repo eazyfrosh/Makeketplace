@@ -75,11 +75,12 @@ export default function AdminBankingUserPage() {
   async function toggleAccountStatus(next: AccountStatus) {
     setBusy(true);
     try {
-      await callAction(`/api/banking/admin/users/${uid}/account`, {
+      const result = await callAction(`/api/banking/admin/users/${uid}/account`, {
         method: "PATCH",
         body: JSON.stringify({ status: next }),
       });
-      toast.success(`Account ${next}.`);
+      if (result.novaBankSynced) toast.success(`Account ${next} on EazyTool and NovaBank.`);
+      else toast.warning(result.syncWarning || "Status saved in EazyTool. NovaBank synchronization is pending.");
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to update account.");

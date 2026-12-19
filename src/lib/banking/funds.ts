@@ -32,6 +32,8 @@ const memoryWrites = new Map<string, Promise<unknown>>();
 export async function adjustDemoFunds(userId: string, input: FundsInput) {
   const now = new Date().toISOString(), txId = `btx_${randomUUID()}`, reference = generateReference();
   const prepare = (accounts: Account[]) => {
+    const primary = accounts.find(item => item.isPrimary) ?? accounts.find(item => item.type === "current");
+    if (input.direction === "debit" && primary && primary.status !== "active") throw new FundsError(`Your banking account is ${primary.status}. Removing funds is unavailable.`);
     let account = input.accountId ? accounts.find(item => item.id === input.accountId) : input.accountType ? accounts.find(item => item.type === input.accountType) : accounts.find(item => item.isPrimary) ?? accounts.find(item => item.type === "current") ?? accounts[0];
     if (!account && !input.accountId && input.accountType && input.accountType !== "current" && accounts.length) {
       const id = `bacc_${userId}_${input.accountType}`;
