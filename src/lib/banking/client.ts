@@ -3,8 +3,13 @@
 import { getAuthHeaders } from "@/lib/licensing/client-auth";
 import type { Account, AccountType, AccountStatus, BankCard, Transaction, TransactionEditResult } from "@/lib/banking/types";
 import type { TransactionEdits } from "@/lib/banking/transaction-edit";
+import type { DemoChatAction } from "@/lib/banking/demo-support-types";
 
 const BANKING_SESSION_KEY = "nexova_banking_session";
+
+export function demoSupportRequest<T>(query = "", action?: DemoChatAction): Promise<T> {
+  return api<T>(`/api/banking/demo-support${query}`, { cache: "no-store", signal: AbortSignal.timeout(15000), ...(action ? { method: "POST", body: JSON.stringify(action) } : {}) });
+}
 
 export function getBankingSessionToken(): string | null {
   if (typeof window === "undefined") return null;

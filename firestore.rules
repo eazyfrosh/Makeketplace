@@ -97,6 +97,7 @@ service cloud.firestore {
     match /bankingRateLimits/{rateLimitId} {
       allow read, write: if false;
     }
+    match /bankingDemoConversations/{profileId}/{document=**} { allow read, write: if false; }
 
     // Website Design configs — same server-mediated-only pattern, via the
     // authenticated /api/website endpoints (Admin SDK bypasses these rules).

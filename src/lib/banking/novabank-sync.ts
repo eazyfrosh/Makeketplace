@@ -56,6 +56,7 @@ export async function syncUserToNovaBank(userId: string): Promise<NovaBankSyncRe
         signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           ledgerSyncVersion: primary ? 2 : 3,
+          supportProfileId: profile.userId,
           ...(accountStatus ? { accountStatus } : {}),
           ...(deleted.length ? { deletedTransactions: deleted } : {}),
           ...(!primary ? { ledgerAccount: { id: target.id, type: target.type, name: target.name, currency: target.currency, isPrimary: false } } : {}),
