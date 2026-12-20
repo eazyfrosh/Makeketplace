@@ -241,7 +241,73 @@ function BlockchainLayout({ site }: { site: SupportSite }) {
   </div>;
 }
 
+function ZelleLayout({ site }: { site: SupportSite }) {
+  return <div className="min-h-full bg-white text-[#202025]">
+    <header className="bg-[#6d1ed4] text-white">
+      <div className="mx-auto flex max-w-6xl items-center px-6 py-4 sm:px-8">
+        <a href="#home" aria-label={`${site.branding.businessName} home`} className="flex items-center gap-2 text-3xl font-bold tracking-[-0.08em] sm:text-4xl">
+          <span className="inline-flex size-8 items-center justify-center rounded-[0.65rem] border-2 border-white/90 text-xl font-black leading-none sm:size-9">Z</span>
+          <span>Zelle<sup className="ml-0.5 text-[0.4em] align-super tracking-normal">®</sup></span>
+        </a>
+      </div>
+    </header>
+    <main>
+      <section className="mx-auto max-w-5xl px-6 pb-12 pt-14 sm:px-8 sm:pb-16 sm:pt-20 lg:pt-24">
+        <h1 className="text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">{site.heroTitle}</h1>
+        <h2 className="mt-7 text-xl font-semibold leading-8 sm:text-2xl">{site.heroSubtitle}</h2>
+        <p className="mt-6 max-w-4xl text-base leading-7 text-[#55555c]">When using or enrolling with Zelle<sup>®</sup> within your financial institution&apos;s mobile app or online banking service, your bank or credit union will assist you with any issues you may be experiencing. For further assistance, please reach out directly to your financial institution at the number on the back of your debit card.</p>
+        <p className="mt-8 max-w-4xl text-base leading-7 text-[#55555c]">Let us know how we can help you with Zelle<sup>®</sup>.</p>
+        <p className="mt-3 max-w-4xl text-base leading-7 text-[#55555c]">Below are support categories to help you find answers to your questions and contact Zelle<sup>®</sup> Support.</p>
+      </section>
+      <section id="report-a-scam" className="border-t border-[#ececf0] bg-[#f7f7f8]">
+        <div className="mx-auto max-w-5xl px-6 py-12 sm:px-8 sm:py-16">
+          <h2 className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">Report a Scam</h2>
+          <p className="mt-5 max-w-4xl text-base leading-7 text-[#55555c]">A scam is when you are deceived into knowingly sending money to someone. For example, someone tricked or persuaded you into sending money, or promised that you would receive something in return that they did not provide.</p>
+          <p className="mt-5 max-w-4xl text-base leading-7 text-[#55555c]">Zelle<sup>®</sup> does not offer purchase protection. If you&apos;ve been a victim of fraud or a scam, contact your financial institution to report the incident and confirm if any reimbursement options are available.</p>
+          <p className="mt-5 max-w-4xl text-base leading-7 text-[#55555c]">Additionally, if you suspect someone attempted to scam you, you can also use this form to report the incident, regardless of how you are enrolled with Zelle<sup>®</sup>.</p>
+          <a href={site.contact.liveChatUrl || "#contact"} className="mt-8 inline-flex items-center bg-[#6d1ed4] px-7 py-3 text-sm font-bold uppercase tracking-[0.08em] text-white transition hover:bg-[#5715ad]">Report a scam</a>
+        </div>
+      </section>
+    </main>
+    <footer className="border-t border-[#ececf0] bg-white px-6 py-8 text-xs leading-5 text-[#66666d] sm:px-8">
+      <div className="mx-auto max-w-5xl">© {new Date().getFullYear()} Early Warning Services, LLC. All rights reserved. Zelle, the Zelle related marks, and the color purple are registered trademarks and/or trademarks of Early Warning Services, LLC. Other product and company names mentioned herein are the property of their respective owners.</div>
+    </footer>
+  </div>;
+}
+
+function LunoLayout({ site }: { site: SupportSite }) {
+  const [query, setQuery] = React.useState("");
+  const troubleshooting = site.articles.slice(0, 4);
+  const howToUse = site.articles.slice(4, 8);
+  const featured = [
+    ["Profile", "Accidentally created a new account when you already have one?", "A person may only have one Luno account. We&apos;ll help you get access to your original account."],
+    ["Security", "Lost or stolen phone?", "If your mobile phone has been lost or stolen, and you can&apos;t sign in to your Luno app, here&apos;s what you need to do."],
+  ];
+  const articleCards = (items: typeof troubleshooting) => <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{items.map((article) => <article key={article.id} className="flex min-h-32 flex-col rounded-xl border border-[#e1e3eb] bg-white p-4 shadow-sm"><h3 className="text-sm font-semibold leading-5 text-[#091699]">{article.title}</h3><a href="#support" className="mt-auto inline-flex items-center pt-5 text-xs font-medium text-[#091699] hover:underline">Read article <ArrowRight className="ml-1 size-3" /></a></article>)}</div>;
+  return <div className="min-h-full bg-[#f8f9fd] text-[#172033]">
+    <header className="fixed inset-x-0 top-0 z-30 bg-[#091699]/95 text-white shadow-sm backdrop-blur">
+      <div className="flex items-center justify-between px-4 py-3 md:px-6">
+        <a href="#home" aria-label="Luno Help Centre home" className="flex items-center gap-2"><span className="text-2xl font-bold tracking-[-0.08em]">Luno</span><span className="hidden text-xs sm:inline">Help Centre</span></a>
+        <div className="flex items-center gap-3 md:gap-6"><a href="#status" className="hidden text-sm font-semibold sm:inline">System status</a><a href="#sign-in" className="rounded-full border-2 border-white px-4 py-1.5 text-sm font-semibold transition hover:bg-white hover:text-[#091699]">Sign In</a></div>
+      </div>
+    </header>
+    <main className="mx-auto max-w-7xl px-3 pb-12 pt-24 sm:px-4 md:pb-16 md:pt-28">
+      <section className="mb-8 text-center md:mb-10">
+        <h1 className="text-2xl font-bold leading-tight text-[#091699] sm:text-3xl md:text-[2.85rem]">{site.heroTitle}</h1>
+        <div className="relative mx-auto mt-6 max-w-2xl"><Search className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-[#091699]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ask us anything" className="w-full rounded-full border-2 border-[#091699] bg-white px-12 py-3.5 text-base text-gray-700 shadow-sm outline-none md:px-14 md:py-4" /></div>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#091699] md:gap-3"><span className="font-bold">Common searches</span>{["update account information", "missing deposit", "forgot email"].map((item) => <button key={item} type="button" onClick={() => setQuery(item)} className="rounded-full border border-[#091699]/30 bg-white px-3 py-1 font-semibold hover:bg-[#eef1ff]">{item}</button>)}</div>
+      </section>
+      <section className="mb-10 grid gap-4 md:grid-cols-2">
+        {featured.map(([label, title, description]) => <article key={label} className="rounded-2xl bg-[#091699] p-5 text-white md:p-6"><span className="inline-block rounded-full border-2 border-white/50 px-3 py-1 text-xs">{label}</span><h2 className="mt-4 text-lg font-bold md:text-xl">{title}</h2><p className="mt-2 text-sm leading-6 text-white/90">{description}</p><a href="#support" className="mt-5 inline-flex items-center text-sm font-medium hover:underline">Find out more <ArrowRight className="ml-2 size-4" /></a></article>)}
+      </section>
+      <section className="mb-10"><h2 className="mb-4 text-xl font-bold text-[#091699]">Troubleshooting</h2>{articleCards(troubleshooting)}<div className="mt-4 flex gap-2"><button type="button" aria-label="Previous troubleshooting articles" className="grid size-8 place-items-center rounded-full border border-gray-300 text-gray-400">‹</button><button type="button" aria-label="Next troubleshooting articles" className="grid size-8 place-items-center rounded-full border border-gray-300 text-gray-600">›</button></div></section>
+      <section className="mb-10"><h2 className="mb-4 text-xl font-bold text-[#091699]">How to use Luno</h2>{articleCards(howToUse)}<div className="mt-4 flex gap-2"><button type="button" aria-label="Previous Luno articles" className="grid size-8 place-items-center rounded-full border border-gray-300 text-gray-400">‹</button><button type="button" aria-label="Next Luno articles" className="grid size-8 place-items-center rounded-full border border-gray-300 text-gray-600">›</button></div></section>
+      <section className="grid gap-4 md:grid-cols-3"><article className="rounded-2xl bg-[#091699] p-6 text-white md:col-span-2"><h2 className="text-2xl font-bold">Ask Toshi for help</h2><p className="mt-2 max-w-xl text-sm leading-6 text-white/85">If you have any questions about using Luno, our digital assistant, Toshi, is here to help 24/7.</p><a href={site.contact.liveChatUrl || "#chat"} className="mt-5 inline-flex items-center rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#091699]">Toshi Chat <ArrowRight className="ml-2 size-4" /></a></article><div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1"><a href="#security" className="rounded-2xl border border-[#dfe3ee] bg-white p-5 transition hover:border-[#091699]"><span className="text-xs font-semibold uppercase tracking-wide text-[#091699]">Security</span><h3 className="mt-2 font-semibold">Have a security concern?</h3><span className="mt-3 inline-flex items-center text-sm font-medium text-[#091699]">Report suspicious activity <ArrowRight className="ml-1 size-4" /></span></a><a href="#contact" className="rounded-2xl border border-[#dfe3ee] bg-white p-5 transition hover:border-[#091699]"><span className="text-xs font-semibold uppercase tracking-wide text-[#091699]">Support</span><h3 className="mt-2 font-semibold">Need more help?</h3><span className="mt-3 inline-flex items-center text-sm font-medium text-[#091699]">Send us a message <ArrowRight className="ml-1 size-4" /></span></a></div></section>
+    </main>
+  </div>;
+}
+
 export function SupportSitePreview({ site, compact = false }: { site: SupportSite; compact?: boolean }) {
   const variant = site.templateId;
-  return <div style={{ background: site.branding.background, color: site.branding.text, fontFamily: `${site.branding.font}, ui-sans-serif, system-ui` }} className="min-h-full min-w-0 max-w-full overflow-x-hidden break-words">{variant === "aura-fintech" ? <AppleLayout site={site} /> : variant === "orbit-crypto-saas" ? <BinanceLayout site={site} /> : variant === "routecare" ? <BydLayout site={site} /> : variant === "wells-fargo-help" ? <WellsFargoLayout site={site} /> : variant === "cartwise" ? <BitcoinLayout site={site} /> : variant === "clarity-docs" ? <BitsoLayout site={site} /> : variant === "summit-corporate" ? <ChangellyLayout site={site} /> : variant === "plainhelp" ? <CashAppLayout site={site} /> : variant === "nightshift" ? <BlockchainLayout site={site} /> : <GenericPreview site={site} compact={compact} />}</div>;
+  return <div style={{ background: site.branding.background, color: site.branding.text, fontFamily: `${site.branding.font}, ui-sans-serif, system-ui` }} className="min-h-full min-w-0 max-w-full overflow-x-hidden break-words">{variant === "aura-fintech" ? <AppleLayout site={site} /> : variant === "orbit-crypto-saas" ? <BinanceLayout site={site} /> : variant === "routecare" ? <BydLayout site={site} /> : variant === "wells-fargo-help" ? <WellsFargoLayout site={site} /> : variant === "cartwise" ? <BitcoinLayout site={site} /> : variant === "clarity-docs" ? <BitsoLayout site={site} /> : variant === "summit-corporate" ? <ChangellyLayout site={site} /> : variant === "plainhelp" ? <CashAppLayout site={site} /> : variant === "nightshift" ? <BlockchainLayout site={site} /> : variant === "zelle-contact" ? <ZelleLayout site={site} /> : variant === "luno-help" ? <LunoLayout site={site} /> : <GenericPreview site={site} compact={compact} />}</div>;
 }
