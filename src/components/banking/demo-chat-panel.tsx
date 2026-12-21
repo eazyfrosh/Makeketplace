@@ -107,7 +107,6 @@ export function DemoChatPanel({ request, sender, onClose }: { request: DemoChatT
       {sendError && <p role="alert" className="text-xs leading-5 text-red-700 dark:text-red-300">{sendError}</p>}
       <label className="block"><span className="sr-only">Demo chat message</span><textarea value={draft} onChange={event => { draftValue.current = event.target.value; setDraft(event.target.value); }} maxLength={2000} rows={2} placeholder={sender === "support" ? "Reply as demo support…" : "Ask about this demo…"} className="max-h-32 min-h-20 w-full resize-y rounded-xl border border-slate-300 bg-transparent px-3 py-3 text-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700"/></label>
       <div className="flex items-center justify-between gap-3"><p className="text-[11px] text-slate-500 dark:text-slate-400">{draft.length}/2,000 · Updates automatically</p><button type="submit" disabled={sending || !draft.trim()} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-50">{sending ? <Loader2 size={15} className="animate-spin"/> : <Send size={15}/>} {sending ? "Sending…" : sendError ? "Retry message" : "Send"}</button></div>
-      <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">Demo assistance only. Never share passwords, PINs or payment details.</p>
     </form>
   </section>;
 }
