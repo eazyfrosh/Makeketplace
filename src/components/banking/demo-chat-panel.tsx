@@ -21,6 +21,7 @@ export function DemoChatPanel({ request, sender, onClose }: { request: DemoChatT
   const live = React.useRef(false), polling = React.useRef(false), latest = React.useRef(0), readThrough = React.useRef(0);
   const pending = React.useRef<{ id: string; text: string } | null>(null), draftValue = React.useRef("");
   const scroller = React.useRef<HTMLDivElement>(null), pinned = React.useRef(true);
+  const lastPresence = React.useRef(0);
   const lastId = messages.at(-1)?.id;
 
   const refresh = React.useCallback(async () => {
@@ -29,6 +30,10 @@ export function DemoChatPanel({ request, sender, onClose }: { request: DemoChatT
     try {
       const result = checkedSnapshot(await request<DemoChatSnapshot>(latest.current ? `?after=${latest.current}` : ""));
       if (!live.current) return;
+      if (sender === "support" && document.visibilityState === "visible" && Date.now() - lastPresence.current >= 20000) {
+        lastPresence.current = Date.now();
+        void request("", { action: "presence" }).catch(() => { lastPresence.current = 0; });
+      }
       setMessages(current => mergeMessages(current, result.messages));
       if (!latest.current) setHasOlder(result.hasOlder);
       latest.current = Math.max(latest.current, ...result.messages.map(message => message.sequence));
@@ -45,7 +50,7 @@ export function DemoChatPanel({ request, sender, onClose }: { request: DemoChatT
       }
     } catch (error) { if (live.current) { setLoading(false); setLoadError(error instanceof Error ? error.message : "Could not load demo chat."); } }
     finally { polling.current = false; }
-  }, [request]);
+  }, [request, sender]);
 
   React.useEffect(() => {
     live.current = true; void refresh();

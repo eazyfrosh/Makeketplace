@@ -149,3 +149,15 @@ test('a stored owner mismatch fails closed and deleted profiles cannot access ol
   assert.equal((await app.get()).status, 403); assert.equal((await app.post(send('No'), true)).status, 403);
   app.profiles.delete('profile-a'); assert.equal((await app.get('', true)).status, 404);
 });
+
+test('only the profile owner can signal presence and it expires without inbox activity', async () => {
+  const app = fixture();
+  const active = async (profile = 'profile-a') => (await (await app.get('', true, profile)).json()).supportActive;
+  assert.equal((await app.post({ action: 'presence' }, true)).status, 403);
+  assert.equal(await active(), false);
+  assert.equal((await app.post({ action: 'presence' })).status, 200);
+  assert.equal(await active(), true);
+  assert.equal(await active('profile-b'), false);
+  app.clock.now += 45001;
+  assert.equal(await active(), false);
+});

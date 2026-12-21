@@ -21,6 +21,7 @@ export async function readDemoChatBody(request: Request): Promise<DemoChatAction
   finally { reader.releaseLock(); }
   let body;
   try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { throw new DemoChatError("Invalid message."); }
+  if (body?.action === "presence") return { action: "presence" };
   if (body?.action === "read" && Number.isSafeInteger(body.through) && body.through >= 0) return { action: "read", through: body.through };
   if (body?.action !== "send" || typeof body.id !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(body.id) || typeof body.text !== "string" || !body.text.trim() || body.text.trim().length > 2000) throw new DemoChatError("Enter a message of 1–2,000 characters.");
   return { action: "send", id: body.id.toLowerCase(), text: body.text.trim() };
@@ -33,6 +34,7 @@ export async function getDemoChat(profileId: string, ownerUserId: string, sender
   if (before !== undefined && after !== undefined) throw new DemoChatError("Choose one message cursor.");
   const unread = Number(thread?.[sender === "support" ? "lastCustomerSequence" : "lastSupportSequence"] ?? 0) > Number(thread?.[`${sender}ReadThrough`] ?? 0);
   const result: DemoChatSnapshot = { profileId, messages: [], unread, hasOlder: false, hasMoreNew: false };
+  if (sender === "customer") result.supportActive = Number(thread?.supportSeenAt ?? 0) > Date.now() - 45000;
   if (url.searchParams.get("summary") === "1" || !thread) return result;
   let query = ref.collection("messages").orderBy("sequence", after === undefined ? "desc" : "asc");
   if (before !== undefined) query = query.where("sequence", "<", before);
@@ -48,6 +50,14 @@ export async function updateDemoChat(profileId: string, ownerUserId: string, sen
   return db.runTransaction(async transaction => {
     const thread = (await transaction.get(ref)).data();
     if (thread && thread.ownerUserId !== ownerUserId) throw new DemoChatError("Conversation access denied.", 403);
+    if (action.action === "presence") {
+      if (sender !== "support") throw new DemoChatError("Only the profile owner can update presence.", 403);
+      const now = Date.now();
+      if (now - Number(thread?.supportSeenAt ?? 0) >= 15000) {
+        transaction.set(ref, { profileId, ownerUserId, supportSeenAt: now }, { merge: true });
+      }
+      return { ok: true };
+    }
     if (action.action === "read") {
       const previous = Number(thread?.[`${sender}ReadThrough`] ?? 0), next = Math.max(previous, Math.min(action.through, Number(thread?.sequence ?? 0)));
       if (thread && next > previous) transaction.set(ref, { [`${sender}ReadThrough`]: next }, { merge: true });

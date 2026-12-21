@@ -3,8 +3,9 @@ export interface DemoChatMessage { id: string; sequence: number; text: string; s
 export interface DemoChatSnapshot {
   profileId: string;
   messages: DemoChatMessage[];
+  supportActive?: boolean;
   unread: boolean;
   hasOlder: boolean;
   hasMoreNew: boolean;
 }
-export type DemoChatAction = { action: "send"; id: string; text: string } | { action: "read"; through: number };
+export type DemoChatAction = { action: "presence" } | { action: "send"; id: string; text: string } | { action: "read"; through: number };
