@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ExternalLink, Eye, Loader2, Monitor, Pencil, Settings, Smartphone, Tablet } from "lucide-react";
 import { auth } from "@/lib/firebase/client";
 import { getAuthHeaders } from "@/lib/licensing/client-auth";
@@ -19,6 +20,7 @@ type PreviewMode = "desktop" | "tablet" | "mobile";
 export function PremiumTemplateCatalog() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; message: string } | null>(null);
+  const [ready, setReady] = useState<{ id: string; open: () => void } | null>(null);
   const pending = useRef<AbortController | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<PreviewMode>("desktop");
@@ -27,6 +29,7 @@ export function PremiumTemplateCatalog() {
       pending.current?.abort();
       pending.current = null;
       setBusy(null);
+      setReady(null);
     }
     window.addEventListener("pagehide", reset);
     window.addEventListener("pageshow", resetOnRestore);
@@ -42,7 +45,9 @@ export function PremiumTemplateCatalog() {
   }, []);
 
   async function openProtected(templateId: string, destination: Destination) {
-    if (pending.current) return;
+    if (pending.current && !ready) return;
+    pending.current?.abort();
+    setReady(null);
     const controller = new AbortController();
     pending.current = controller;
     setBusy(templateId + "-" + destination);
@@ -51,15 +56,17 @@ export function PremiumTemplateCatalog() {
       if (pending.current !== controller) return;
       pending.current = null;
       setBusy(null);
+      setReady(null);
       if (message) setError({ id: templateId, message });
       controller.abort();
     }
-    const timer = window.setTimeout(() => finish("Opening this website took too long. Check your connection and try again."), 20000);
+    let timer = window.setTimeout(() => finish("Opening this website took too long. Check your connection and try again."), 20000);
     const { signal } = controller;
     signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
     try {
       await auth?.authStateReady();
       if (signal.aborted) return;
+      const identity = auth?.currentUser;
       const headers = await getAuthHeaders();
       if (signal.aborted) return;
       const login = "/auth/login?next=" + encodeURIComponent("/services/premium-templates#templates");
@@ -80,6 +87,27 @@ export function PremiumTemplateCatalog() {
         setPreviewMode("desktop");
         setPreviewUrl(data.redirectUrl);
         finish();
+      } else if (destination === "editor") {
+        // Access succeeded. Keep the signed URL out of the DOM and storage.
+        // A fresh user gesture can open the editor if automatic navigation stalls.
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => finish("This editor link expired. Click Editor to reconnect."), 60000);
+        const url = data.redirectUrl;
+        const expires = Date.now() + 60000;
+        const open = () => {
+          if (signal.aborted) return;
+          if (Date.now() >= expires || auth?.currentUser !== identity) {
+            finish("Please click Editor again to refresh access.");
+            return;
+          }
+          window.open(url, "_blank", "noopener,noreferrer");
+        };
+        // Commit before the browser can suspend React during a slow navigation.
+        flushSync(() => {
+          setBusy(null);
+          setReady({ id: templateId, open });
+        });
+        try { window.location.assign(url); } catch { /* Manual opening remains available. */ }
       } else {
         // Keep the timeout until pagehide in case the browser cancels navigation.
         window.location.assign(data.redirectUrl);
@@ -100,6 +128,14 @@ export function PremiumTemplateCatalog() {
           {template.workspaceReady && <button data-tour="template-editor" onClick={() => openProtected(template.id, "editor")} disabled={Boolean(busy)} className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-slate-200 disabled:opacity-60">{busy === `${template.id}-editor` ? <Loader2 className="size-4 animate-spin" /> : <Pencil className="size-4" />}Editor</button>}
           {template.workspaceReady && <button data-tour="template-admin" onClick={() => openProtected(template.id, "admin")} disabled={Boolean(busy)} className="inline-flex items-center justify-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-400/20 disabled:opacity-60">{busy === `${template.id}-admin` ? <Loader2 className="size-4 animate-spin" /> : <Settings className="size-4" />}Generate / Open Admin</button>}
         </div>
+        {ready?.id === template.id && (
+          <div role="status" className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm text-emerald-100">
+            <p>Access confirmed. Still on this page?</p>
+            <button type="button" onClick={ready.open} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-300 px-4 font-semibold text-slate-950">
+              Open editor in new tab <ExternalLink className="size-4" />
+            </button>
+          </div>
+        )}
         {error?.id === template.id && <p role="alert" className="mt-3 rounded-xl bg-rose-400/10 p-3 text-sm text-rose-200">{error.message}</p>}
         <a href={template.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white">{"repositoryOnly" in template ? "Open source repository" : "Open demo website"} <ExternalLink className="size-3" /></a>
       </div></article>)}</div>

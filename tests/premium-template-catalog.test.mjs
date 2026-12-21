@@ -33,12 +33,14 @@ function catalog() {
   const state = [], listeners = new Map(), redirects = [];
   let index = 0, timer;
   const win = {
+    open: (...args) => redirects.push(args),
     location: { assign: url => redirects.push(url) },
     addEventListener: (name, fn) => listeners.set(name, fn),
     setTimeout: fn => { timer = fn; return 1; },
     clearTimeout: () => { timer = undefined; },
   };
   const api = {
+    flushSync: callback => callback(),
     auth: { authStateReady: async () => {} },
     getAuthHeaders: async () => ({ Authorization: "test" }),
     trackServiceUsage() {},
@@ -67,7 +69,7 @@ function catalog() {
       else if (node?.props) { nodes.push(node.props); walk(node.props.children); }
     }
     walk(mod.PremiumTemplateCatalog());
-    return { editor:nodes.find(n => n["data-tour"] === "template-editor"), alert:nodes.find(n => n.role === "alert") };
+    return { fallback:nodes.find(n => n.children?.[0]?.trim?.() === "Open editor in new tab"), editor:nodes.find(n => n["data-tour"] === "template-editor"), alert:nodes.find(n => n.role === "alert") };
   }
   return { api, render, redirects, expire: () => timer(), restore: () => listeners.get("pageshow")({persisted:true}) };
 }
@@ -100,4 +102,28 @@ test("a stalled access request is aborted and the editor can be retried", async 
   c.api.fetch = original;
   await c.render().editor.onClick();
   assert.equal(c.redirects.length, 1);
+});
+
+test("successful access unlocks Editor and offers a direct user gesture if navigation stalls", async () => {
+  const c = catalog();
+  await c.render().editor.onClick();
+  const {editor, fallback} = c.render();
+  assert.equal(editor.disabled, false);
+  fallback.onClick();
+  assert.deepEqual(c.redirects[1], ["https://example.test/editor", "_blank", "noopener,noreferrer"]);
+  c.expire();
+  assert.equal(c.render().fallback, undefined);
+  fallback.onClick();
+  assert.equal(c.redirects.length, 2);
+});
+test("no launch option is exposed after access denial or account switch", async () => {
+  const c = catalog();
+  await c.render().editor.onClick();
+  c.api.auth.currentUser = {uid:"other"};
+  c.render().fallback.onClick();
+  assert.equal(c.redirects.length, 1);
+  c.api.fetch = async () => Response.json({error:"Access denied"}, {status:403});
+  await c.render().editor.onClick();
+  assert.equal(c.render().fallback, undefined);
+  assert.ok(c.render().alert);
 });

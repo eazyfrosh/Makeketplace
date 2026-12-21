@@ -85,6 +85,16 @@ export async function getLicenseForUserAndService(
   userId: string,
   serviceSlug: string,
 ): Promise<License | null> {
+  if (serviceSlug === "premium-templates") {
+    // A re-grant creates a new record while retaining the revoked one.
+    const matches = (await getLicensesForUser(userId)).filter(
+      license => license.userId === userId && license.serviceSlug === serviceSlug,
+    );
+    const now = Date.now();
+    return matches.find(license => license.status === "active" &&
+      (!license.expiresAt || Date.parse(license.expiresAt) >= now))
+      ?? matches.find(license => license.status !== "revoked") ?? matches[0] ?? null;
+  }
   if (adminDb) {
     const snap = await adminDb
       .collection(LICENSES)

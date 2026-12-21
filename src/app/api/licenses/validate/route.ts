@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { verifyAccessToken } from "@/lib/licensing/jwt";
+import { adminDb } from "@/lib/licensing/admin-db";
 import { getLicenseById, isLicensingBackendDurable, logValidation } from "@/lib/licensing/store";
 import { generateId } from "@/lib/licensing/keys";
 import { getPlan, getSubscriptionForUser } from "@/lib/subscriptions/store";
@@ -47,8 +48,8 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ valid: false, reason: "denied_service_mismatch" }, { status: 403 });
   }
-  const license = await getLicenseById(payload.licenseId);
-  const subscription = license ? null : await getSubscriptionForUser(payload.sub);
+  const builderAdmin = serviceSlug === "premium-templates" && payload.licenseId === `admin:${payload.sub}`;
+  const license = builderAdmin ? null : await getLicenseById(payload.licenseId);
 
   const record = async (result: ValidationResult) => {
     await logValidation({
@@ -61,7 +62,21 @@ export async function POST(request: Request) {
     });
   };
 
+  if (builderAdmin) {
+    // Recheck the signed subject's current role, including after demotion.
+    const owner = await adminDb?.collection("users").doc(payload.sub).get();
+    if (!owner?.exists || owner.data()?.role !== "admin") {
+      await record("denied_unauthenticated");
+      return NextResponse.json({ valid: false, reason: "denied_unauthenticated" }, { status: 403 });
+    }
+    await record("granted");
+    return NextResponse.json({
+      valid: true, userId: payload.sub,
+      license: { serviceSlug, serviceName: "Website Builder", status: "active", expiresAt: null },
+    });
+  }
   if (!license) {
+    const subscription = await getSubscriptionForUser(payload.sub);
     // All Access handoffs use the subscription id in the signed token. Keep
     // accepting legacy licenses below while validating new subscriptions
     // against their live server-side record and plan entitlements.
