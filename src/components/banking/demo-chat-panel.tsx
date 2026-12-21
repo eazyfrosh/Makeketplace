@@ -93,7 +93,7 @@ export function DemoChatPanel({ request, sender, onClose }: { request: DemoChatT
   return <section aria-label="Banking demo conversation" className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
     <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-900">
       <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-cyan-600/10 text-cyan-700 dark:text-cyan-300"><MessageCircle size={20}/></span>
-      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">Banking demo support</h2></div>
+      <div className="min-w-0 flex-1"><h2 className="text-sm font-semibold">Support</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Welcome to our support. How can we help you?</p></div>
       <button type="button" aria-label="Refresh demo chat" onClick={() => void refresh()} className="grid size-9 shrink-0 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800"><RefreshCw size={16}/></button>
       {onClose && <button type="button" aria-label="Close demo chat" onClick={onClose} className="grid size-9 shrink-0 place-items-center rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800"><X size={17}/></button>}
     </header>
