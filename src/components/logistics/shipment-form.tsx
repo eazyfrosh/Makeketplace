@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { ImagePlus, Loader2, MessageCircle, PackagePlus, X } from "lucide-react";
+import { ImagePlus, Loader2, PackagePlus, X } from "lucide-react";
 import { ContactFields } from "@/components/logistics/contact-fields";
 import { CarrierLogo } from "@/components/logistics/carrier-logo";
 import { Button } from "@/components/logistics/ui/button";
@@ -100,21 +99,18 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-teal-accent-500 text-white shadow-lg shadow-brand-500/25">
-            <PackagePlus size={20} />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold">{isEdit ? "Edit shipment" : "Create a shipment"}</h1>
-            <p className="text-sm text-foreground/55">
-              {isEdit
-                ? "Tracking number and status stay the same — update the shipment's own details below."
-                : "A tracking number will be generated automatically."}
-            </p>
-          </div>
+      <div className="mb-8 flex items-center gap-3">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-teal-accent-500 text-white shadow-lg shadow-brand-500/25">
+          <PackagePlus size={20} />
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold">{isEdit ? "Edit shipment" : "Create a shipment"}</h1>
+          <p className="text-sm text-foreground/55">
+            {isEdit
+              ? "Tracking number and status stay the same — update the shipment's own details below."
+              : "A tracking number will be generated automatically."}
+          </p>
         </div>
-        <Link href="/platform/logistics-platform/chat-widgets" className="inline-flex items-center justify-center gap-2 rounded-xl border border-black/15 px-4 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 dark:border-white/20 dark:hover:bg-white/10"><MessageCircle className="size-4" />WhatsApp &amp; chat settings</Link>
       </div>
 
       <form data-tour="shipment-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -127,7 +123,7 @@ export function ShipmentForm({ shipmentId, defaultValues }: ShipmentFormProps) {
               <Label>Carrier</Label>
               <div className="flex items-center gap-2">
                 <CarrierLogo carrier={selectedCarrier} size={36} />
-                <Select {...register("carrierCode")} className="flex-1">
+                <Select {...register("carrierCode")} className="min-w-0 flex-1">
                   {ALL_CARRIERS.map((c) => (
                     <option key={c.code} value={c.code}>
                       {c.name}

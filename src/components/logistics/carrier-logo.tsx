@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { getCarrier } from "@/lib/logistics/data/carriers";
+import { GENERIC_CARRIER, getCarrier } from "@/lib/logistics/data/carriers";
 import { getCarrierLogoSrc, DEFAULT_CARRIER_LOGO } from "@/lib/logistics/data/carrier-logos";
 
 interface CarrierLogoProps {
@@ -15,21 +15,19 @@ interface CarrierLogoProps {
   className?: string;
 }
 
-/**
- * Renders a carrier's logo from /public/carriers, resolved by carrier code
- * or name, with automatic fallback to default.svg if no logo is mapped or
- * the file fails to load. All logos here are SVG, so this always renders a
- * plain <img> — no next/image raster optimization is needed.
- */
+/** Render a local carrier logo, falling back to the package icon for unknown carriers or missing files. */
 export function CarrierLogo({ carrier, size = 36, bare = false, className }: CarrierLogoProps) {
   const def = getCarrier(carrier);
-  const resolvedSrc = getCarrierLogoSrc(def.code);
+  const isUnknown = def === GENERIC_CARRIER && ![def.code, def.name].some(
+    value => value.toLowerCase() === carrier.trim().toLowerCase(),
+  );
+  const resolvedSrc = isUnknown ? DEFAULT_CARRIER_LOGO : getCarrierLogoSrc(def.code);
   const [src, setSrc] = useState(resolvedSrc);
 
   useEffect(() => setSrc(resolvedSrc), [resolvedSrc]);
 
   const innerHeight = bare ? size : Math.max(12, size - 12);
-  const alt = `${def.name} logo`;
+  const alt = isUnknown ? "Carrier logo" : `${def.name} logo`;
 
   const image = (
     // eslint-disable-next-line @next/next/no-img-element
