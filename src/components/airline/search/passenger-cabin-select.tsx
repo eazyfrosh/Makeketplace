@@ -69,13 +69,15 @@ export function PassengerCabinSelect({ passengers, cabin, onChange, showCabin = 
   }, []);
 
   return (
-    <div className="relative" ref={ref}>
+    <div className={open ? "relative z-40" : "relative"} ref={ref}>
       <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-foreground/65">
         {showCabin ? "Passengers & Cabin" : "Passengers"}
       </label>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
         className="flex w-full items-center gap-2.5 rounded-xl border border-black/10 bg-white px-3.5 py-3 text-left transition hover:border-brand-400 dark:border-white/15 dark:bg-white/5"
       >
         <span className="text-brand-600 dark:text-brand-400">
@@ -90,7 +92,7 @@ export function PassengerCabinSelect({ passengers, cabin, onChange, showCabin = 
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-black/10 bg-white p-4 shadow-2xl dark:border-white/10 dark:bg-neutral-900">
+        <div role="dialog" aria-label="Passenger and cabin options" onMouseDown={(event) => event.stopPropagation()} className="pointer-events-auto absolute right-0 top-full z-[60] mt-2 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-black/10 bg-white p-4 shadow-2xl dark:border-white/10 dark:bg-neutral-900">
           <div className="divide-y divide-black/8 dark:divide-white/10">
             <Counter
               label="Adults"
