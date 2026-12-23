@@ -10,7 +10,8 @@ import { Button } from "@/components/airline/ui/button";
 import type { CabinClass, PassengerCounts, TripType } from "@/lib/airline/types";
 import { useSearchHistoryStore } from "@/lib/airline/store/search-history-store";
 import { cn } from "@/lib/utils";
-import { airlines } from "@/lib/airline/data/airlines";
+import { AirlineLogo } from "@/components/airline/ui/airline-logo";
+import { airlines, discoverAirlines, resolveAirline } from "@/lib/airline/data/airlines";
 
 const TRIP_TYPES: { value: TripType; label: string }[] = [
   { value: "one_way", label: "One-way" },
@@ -315,6 +316,16 @@ export function SearchWidget({ compact = false }: { compact?: boolean }) {
               <option key={airline.id} value={airline.name}>{airline.code}</option>
             ))}
           </datalist>
+          <button
+            type="button"
+            aria-label="Choose Discover Airlines"
+            aria-pressed={resolveAirline(preferredAirline)?.id === discoverAirlines.id}
+            onClick={() => setPreferredAirline(discoverAirlines.name)}
+            className="mt-2 inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-foreground/15 px-2 py-1 text-left text-xs font-medium hover:bg-brand-500/10 focus-visible:outline-brand-400 aria-pressed:border-brand-400 aria-pressed:bg-brand-500/15"
+          >
+            <AirlineLogo airline={discoverAirlines} size={32} className="rounded-full" />
+            {discoverAirlines.name}
+          </button>
         </div>
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-foreground/65" htmlFor="custom-flight-price">

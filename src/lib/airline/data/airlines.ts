@@ -10,6 +10,20 @@ function airlineLogo(id: string): string {
   return `/airline-logos/${id}.png`;
 }
 
+export const discoverAirlines: Airline = {
+  id: "4y",
+  logoSrc: airlineLogo("4y"),
+  name: "Discover Airlines",
+  code: "4Y",
+  logoColor: "#2376AA",
+  rating: 0,
+  baggageAllowance: { carryOn: "Varies by fare", checked: "Varies by fare" },
+  aircraftTypes: ["Airbus A320-200", "Airbus A330-300"],
+  cabins: ["economy", "premium_economy", "business"],
+  founded: 2021,
+  hubAirport: "FRA",
+};
+
 export const airlines: Airline[] = [
   {
     id: "aa",
@@ -219,6 +233,7 @@ export const airlines: Airline[] = [
     founded: 1988,
     hubAirport: "ICN",
   },
+  discoverAirlines,
 ];
 
 export function findAirline(id: string): Airline | undefined {
@@ -228,6 +243,7 @@ export function findAirline(id: string): Airline | undefined {
 export function resolveAirline(value: string): Airline | undefined {
   const query = value.trim();
   if (!query) return undefined;
+  if (/^discover(?:\s+airlines?)?$/i.test(query)) return discoverAirlines;
 
   const knownAirline = airlines.find(
     (airline) =>
