@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Minus, Plus, Users } from "lucide-react";
 import type { CabinClass, PassengerCounts } from "@/lib/airline/types";
 import { cabinLabel } from "@/lib/airline/utils";
@@ -58,18 +59,37 @@ function Counter({
 export function PassengerCabinSelect({ passengers, cabin, onChange, showCabin = true }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const total = passengers.adults + passengers.children + passengers.infants;
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (ref.current && !ref.current.contains(target) && menuRef.current && !menuRef.current.contains(target)) setOpen(false);
     }
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
+  useEffect(() => {
+    if (!open || !ref.current) return;
+    const updatePosition = () => {
+      const bounds = ref.current?.getBoundingClientRect();
+      if (!bounds) return;
+      setMenuPosition({ top: bounds.bottom + 8, left: Math.max(12, Math.min(bounds.right - 320, window.innerWidth - 332)) });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open]);
+
   return (
-    <div className={open ? "relative z-40" : "relative"} ref={ref}>
+    <div className="relative" ref={ref}>
       <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-foreground/65">
         {showCabin ? "Passengers & Cabin" : "Passengers"}
       </label>
@@ -91,8 +111,8 @@ export function PassengerCabinSelect({ passengers, cabin, onChange, showCabin = 
         </span>
       </button>
 
-      {open && (
-        <div role="dialog" aria-label="Passenger and cabin options" onMouseDown={(event) => event.stopPropagation()} className="pointer-events-auto absolute right-0 top-full z-[60] mt-2 w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-black/10 bg-white p-4 shadow-2xl dark:border-white/10 dark:bg-neutral-900">
+      {open && typeof document !== "undefined" && createPortal(
+        <div ref={menuRef} role="dialog" aria-label="Passenger and cabin options" onMouseDown={(event) => event.stopPropagation()} style={{ top: menuPosition.top, left: menuPosition.left }} className="pointer-events-auto fixed z-[100] w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-black/10 bg-white p-4 shadow-2xl dark:border-white/10 dark:bg-neutral-900">
           <div className="divide-y divide-black/8 dark:divide-white/10">
             <Counter
               label="Adults"
@@ -142,7 +162,8 @@ export function PassengerCabinSelect({ passengers, cabin, onChange, showCabin = 
           >
             Done
           </button>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
