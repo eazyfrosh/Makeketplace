@@ -21,6 +21,7 @@ import { subscriptionServiceHref } from "@/lib/subscriptions/presentation";
 
 const serviceBenefits: Record<string, string> = {
   "premium-templates": "Customize a website template and manage it from your private owner dashboard.",
+  "banking-dashboards": "Explore banking and wallet simulations with customizable sample data.",
   "banking-platform": "Use the demo banking dashboard to manage sample accounts and transactions.",
   "airline-booking-platform": "Create and save sample flight itineraries and boarding passes.",
   "logistics-platform": "Create shipments, share tracking numbers, and update delivery progress.",

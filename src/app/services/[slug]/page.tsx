@@ -89,14 +89,14 @@ export default async function ServiceDetailPage({
               <p className="mt-4 text-lg text-muted-foreground">{service.tagline}</p>
 
               {!service.comingSoon && <div className="mt-6 flex items-center gap-4">
-                <div className="flex items-center gap-1 text-sm">
+                {service.reviewCount > 0 && <div className="flex items-center gap-1 text-sm">
                   <Star className="size-4 fill-amber-400 text-amber-400" />
                   <span className="font-medium">{service.rating}</span>
                   <span className="text-muted-foreground">
                     ({service.reviewCount} reviews)
                   </span>
-                </div>
-                <div className="h-4 w-px bg-white/10" />
+                </div>}
+                {service.reviewCount > 0 && <div className="h-4 w-px bg-white/10" />}
                 <div className="text-sm font-medium text-primary">Included with EazyTool All Access</div>
               </div>}
 

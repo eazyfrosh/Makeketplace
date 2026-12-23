@@ -106,6 +106,10 @@ export default function DashboardPage() {
   async function handleServiceAccess(service: Service) {
     setAccessingSlug(service.slug);
     try {
+      if (service.slug === "banking-dashboards") {
+        router.push(service.accessUrl);
+        return;
+      }
       if (service.slug === "support-website-templates") {
         router.push("/support-templates");
         return;

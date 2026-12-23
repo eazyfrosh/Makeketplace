@@ -28,7 +28,7 @@ const publicPaths = new Set([
   "/auth/signup", "/subscription/confirmed",
 ]);
 const publicServiceSlugs = new Set([
-  "airline-booking-platform", "banking-platform", "email-designer",
+  "airline-booking-platform", "banking-platform", "banking-dashboards", "email-designer",
   "logistics-platform", "premium-templates", "qr-code-generator",
   "receipt-generator", "support-website-templates",
 ]);

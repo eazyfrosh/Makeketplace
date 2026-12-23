@@ -83,6 +83,17 @@ export const websiteGuides: WebsiteGuide[] = [
     ],
   },
   {
+    id: "banking-dashboards", serviceSlug: "banking-dashboards", title: "Explore Banking Dashboards", category: "Services",
+    routes: ["/services/banking-dashboards", "/platform/banking-dashboards"],
+    description: "Preview dashboard designs and save your favorite layouts with fictional data.",
+    steps: [
+      step("Open the collection", "Choose Banking Dashboards in Services, then select Open service to see the designs.", "Open Banking Dashboards", "/platform/banking-dashboards"),
+      step("Select a template", "Use the search field to narrow the collection, then open a preview that fits your project."),
+      step("Try a design", "Select an editable field to change its sample value. Use fictional details and never enter real credentials."),
+      step("Save your work", "Use the heart to favorite a template or save a configuration. Return in this browser to find it again."),
+    ],
+  },
+  {
     id: "airline-booking-platform", serviceSlug: "airline-booking-platform", title: "Create a sample flight itinerary", category: "Services", routes: ["/services/airline-booking-platform", "/platform/airline-booking-platform"],
     description: "Choose a route, add demo passenger details and preview the itinerary.",
     steps: [

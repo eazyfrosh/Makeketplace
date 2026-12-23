@@ -18,7 +18,7 @@ const sentConversions = new Set<string>();
 
 const safeSegments = new Set([
   "about", "admin", "affiliates", "airline-booking-platform", "ai-automation", "auth",
-  "banking-platform", "billing", "booking", "callback", "cards", "checkout", "contact",
+  "banking-platform", "banking-dashboards", "billing", "booking", "callback", "cards", "checkout", "contact",
   "dashboard", "deals", "domains", "editor", "email-designer", "email-domains", "extras",
   "help", "legal", "licenses", "login", "logistics-platform", "orders", "platform",
   "premium-templates", "pricing", "privacy", "profile", "qr-code-generator", "receipt-generator",
@@ -29,7 +29,7 @@ const safeSegments = new Set([
 const campaignSources = new Set(["snapchat", "instagram", "facebook", "google"]);
 const campaignMediums = new Set(["social", "paid_social", "cpc", "organic", "referral"]);
 const serviceSlugs = new Set([
-  "airline-booking-platform", "banking-platform", "email-designer", "logistics-platform",
+  "airline-booking-platform", "banking-platform", "banking-dashboards", "email-designer", "logistics-platform",
   "premium-templates", "qr-code-generator", "receipt-generator", "support-website-templates",
 ]);
 
