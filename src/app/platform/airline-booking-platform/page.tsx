@@ -4,7 +4,7 @@ import { SearchWidget } from "@/components/airline/search/search-widget";
 
 export default function AirlineBookingPlatformHome() {
   return (
-    <div className="relative overflow-hidden bg-gradient-to-b from-brand-900 via-brand-800 to-brand-700 pb-16 pt-14 text-white">
+    <div className="relative overflow-visible bg-gradient-to-b from-brand-900 via-brand-800 to-brand-700 pb-16 pt-14 text-white">
       <div className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(1.5px_1.5px_at_12%_25%,white,transparent),radial-gradient(1px_1px_at_85%_20%,white,transparent),radial-gradient(1px_1px_at_60%_60%,white,transparent),radial-gradient(1.5px_1.5px_at_30%_75%,white,transparent)]" />
       <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/60">SkyBook</p>
