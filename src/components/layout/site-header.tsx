@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { Globe2, HandCoins, LayoutDashboard, LayoutTemplate, Mail, Menu, WalletCards, X } from "lucide-react";
+import { Gift, Globe2, HandCoins, LayoutDashboard, LayoutTemplate, Mail, Menu, Sparkles, Snowflake, TreePine, WalletCards, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,17 @@ export function SiteHeader() {
               </DropdownMenu> : <div className="ml-1 flex items-center gap-2"><Button variant="ghost" size="sm" asChild><Link data-tour="nav-account" href="/auth/login">Log in</Link></Button><Button size="sm" asChild><Link href="/auth/signup">Get started</Link></Button></div>}
             </div>
             <Button variant="ghost" size="icon" className="lg:hidden" aria-label={mobileOpen ? "Close menu" : "Open menu"} aria-expanded={mobileOpen} onClick={() => setMobileOpen((value) => !value)}>{mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}</Button>
+          </div>
+        </div>
+
+        <div className="relative isolate overflow-hidden border-t border-white/10 bg-gradient-to-r from-rose-700 via-red-700 to-emerald-800 text-white shadow-[0_8px_24px_-18px_rgba(127,29,29,0.8)]" role="status" aria-label="Christmas greeting from EazyTool">
+          <Snowflake aria-hidden="true" className="pointer-events-none absolute -left-1 top-1 size-10 rotate-12 text-white/15 sm:left-[8%]" />
+          <TreePine aria-hidden="true" className="pointer-events-none absolute -right-1 bottom-0 size-12 text-white/15 sm:right-[10%]" />
+          <div className="relative mx-auto flex min-h-12 max-w-7xl items-center justify-center gap-2 px-3 py-2.5 text-center sm:gap-3 sm:px-6 lg:px-8">
+            <Image src="/eazytools-logo-dark.png" alt="EazyTool" width={1040} height={736} className="hidden h-7 w-auto max-w-[76px] object-contain sm:block" />
+            <Gift aria-hidden="true" className="size-4 shrink-0 text-amber-200 sm:size-5" />
+            <span className="text-xs font-semibold tracking-wide sm:text-sm">Merry Christmas from EazyTool</span>
+            <span className="hidden items-center gap-1 text-xs text-white/75 md:inline-flex"><Sparkles aria-hidden="true" className="size-3.5 text-amber-200" />Wishing you joy, creativity, and a wonderful season.</span>
           </div>
         </div>
 
