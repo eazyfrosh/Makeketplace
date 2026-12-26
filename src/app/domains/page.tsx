@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, Globe2, Loader2, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
+import { domainMaintenance, maintenanceMessage } from "@/lib/domains/maintenance";
 import { Button } from "@/components/ui/button";
 import { HelpCallout } from "@/components/ui/help-callout";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,28 @@ type SelectedPurchase = {
 };
 
 export default function DomainsPage() {
+  if (!domainMaintenance) return <DomainMarketplace />;
+  return (
+    <section aria-labelledby="maintenance-heading" className="mx-auto max-w-2xl px-4 py-12 sm:py-24">
+      <div className="surface-card rounded-3xl border p-6 text-center sm:p-12">
+        <div className="relative mx-auto mb-6 grid size-16 place-items-center rounded-2xl bg-primary/10 text-primary">
+          <Globe2 aria-hidden="true" className="size-9" />
+          <span className="absolute -right-1 -top-1 size-4 rounded-full border-2 border-background bg-amber-400" />
+        </div>
+        <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Under maintenance</p>
+        <h1 id="maintenance-heading" className="mt-2 text-3xl font-semibold tracking-tight">Domain Marketplace</h1>
+        <p className="mt-4 text-pretty leading-7 text-muted-foreground">{maintenanceMessage} You can still view your existing domains in your dashboard.</p>
+        <p className="mt-3 text-sm text-muted-foreground">Thank you for your patience.</p>
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+          <Button asChild><Link href="/dashboard/domains">View my domains</Link></Button>
+          <Button asChild variant="outline"><Link href="/services">Explore other services</Link></Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DomainMarketplace() {
   const { user } = useAuth();
   const [templateId, setTemplateId] = React.useState<string | null>(null);
   const [templateSiteId, setTemplateSiteId] = React.useState<string | null>(null);

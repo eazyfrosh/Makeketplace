@@ -1,3 +1,4 @@
+import { domainMaintenance, maintenanceMessage } from "@/lib/domains/maintenance";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
@@ -77,6 +78,9 @@ async function handlePost(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (domainMaintenance) {
+    return NextResponse.json({ error: maintenanceMessage, code: "DOMAIN_MAINTENANCE" }, { status: 503 });
+  }
   try {
     return await handlePost(request);
   } catch (error) {

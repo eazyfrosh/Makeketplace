@@ -1,3 +1,4 @@
+import { domainMaintenance, maintenanceMessage } from "@/lib/domains/maintenance";
 import { NextResponse } from "next/server";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
 import { assertProfitable, getDomainPricing } from "@/lib/domain-pricing";
@@ -44,6 +45,9 @@ async function initialize(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (domainMaintenance) {
+    return NextResponse.json({ error: maintenanceMessage, code: "DOMAIN_MAINTENANCE" }, { status: 503 });
+  }
   try { return await initialize(request); }
   catch {
     console.error("Domain checkout initialization failed");

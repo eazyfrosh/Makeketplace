@@ -1,3 +1,4 @@
+import { domainMaintenance, maintenanceMessage } from "@/lib/domains/maintenance";
 import { NextResponse } from "next/server";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
 import { assertProfitable, getDomainPricing } from "@/lib/domain-pricing";
@@ -10,6 +11,9 @@ const searches = new Map<string, Promise<DomainSearchResult>>();
 const limits = new Map<string, { count: number; until: number }>();
 
 export async function POST(request: Request) {
+  if (domainMaintenance) {
+    return NextResponse.json({ error: maintenanceMessage, code: "DOMAIN_MAINTENANCE" }, { status: 503 });
+  }
   const caller = await verifyCaller(request);
   if (!caller) return NextResponse.json({ error: "Sign in to search for domains." }, { status: 401 });
   const body = await request.json().catch(() => null);
