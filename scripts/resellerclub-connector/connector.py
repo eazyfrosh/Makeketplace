@@ -207,11 +207,9 @@ def _dna_request(reseller_id, api_key, environment, method, path, params, body):
         try: parsed = json.loads(raw) if raw else None
         except json.JSONDecodeError: parsed = {"error": {"message": "The domain provider returned an unreadable error."}}
         details = parsed.get("error", {}) if isinstance(parsed, dict) else {}
-        code = (details.get("code") or parsed.get("code")) if isinstance(parsed, dict) else ""
-        message = (details.get("message") or parsed.get("message")) if isinstance(parsed, dict) else ""
-        # Log only the provider status/code and a bounded message. Credentials,
-        # request headers and request bodies are deliberately never logged.
-        print(f"domainnameapi method={method} path={path} status={error.code} code={str(code)[:80]} message={str(message)[:240]}", flush=True)
+        code = ((details.get("code") if isinstance(details, dict) else None) or parsed.get("code")) if isinstance(parsed, dict) else ""
+        safe_code = str(code) if re.fullmatch(r"[a-zA-Z0-9:_.-]{1,80}", str(code)) else "unknown"
+        print(f"domainnameapi method={method} path={path} status={error.code} code={safe_code}", flush=True)
         return {"providerStatus": error.code, "body": parsed}
     except (urllib.error.URLError, TimeoutError) as error:
         raise ConnectorError("PROVIDER_UNREACHABLE", 502, "Domain Name API could not be reached from the fixed-IP connector.") from error

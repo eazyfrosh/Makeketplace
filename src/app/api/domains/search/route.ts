@@ -1,50 +1,61 @@
 import { NextResponse } from "next/server";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
-import { getDomainPricing } from "@/lib/domain-pricing";
-import { domainServiceUnavailableMessage } from "@/lib/domains/provider";
+import { assertProfitable, getDomainPricing } from "@/lib/domain-pricing";
+import { type DomainSearchResult, DomainProviderError, domainServiceUnavailableMessage } from "@/lib/domains/provider";
 import { areNewDomainPurchasesEnabled, canCallerPurchaseDomains, defaultDomainProvider } from "@/lib/domains/registry";
-import { COMMON_TLDS, normalizeDomain } from "@/types/domains";
+import { parseSearch } from "@/lib/domains/search-input";
+import { areDomainTransfersEnabled } from "@/lib/domains/registry";
 
-const DEFAULT_SEARCH_TLDS = [".com", ".org", ".net", ".uk", ".co", ".info", ".io"];
+const searches = new Map<string, Promise<DomainSearchResult>>();
+const limits = new Map<string, { count: number; until: number }>();
 
 export async function POST(request: Request) {
-  const caller = await verifyCaller(request); if (!caller) return NextResponse.json({ error: "Sign in to search for domains." }, { status: 401 });
-  const body = await request.json().catch(() => ({})); const raw = normalizeDomain(String(body.domain ?? "")); const name = raw.split(".")[0].replace(/[^a-z0-9-]/g, "");
-  if (!name || name.length < 2) return NextResponse.json({ error: "Enter a valid domain name." }, { status: 400 });
+  const caller = await verifyCaller(request);
+  if (!caller) return NextResponse.json({ error: "Sign in to search for domains." }, { status: 401 });
+  const body = await request.json().catch(() => null);
+  const query = parseSearch(body?.domain, body?.tlds);
+  if (!query) return NextResponse.json({ error: "Enter a valid domain name." }, { status: 400 });
+  const { name, requested } = query;
+  const now = Date.now();
+  for (const [key, entry] of limits) if (entry.until <= now) limits.delete(key);
+  const limit = limits.get(caller.uid) ?? { count: 0, until: now + 60000 };
+  limit.count += requested.length;
+  limits.set(caller.uid, limit);
+  if (limit.count > 36) return NextResponse.json({ error: "Please wait a minute before searching again." }, { status: 429 });
   const provider = defaultDomainProvider();
-  if (!provider.isConfigured()) return NextResponse.json({ results: [], configured: false, purchasesEnabled: false, message: domainServiceUnavailableMessage, suggestions: [`${name}hq.com`, `${name}online.com`, `${name}app.com`] });
-  const requested: string[] = Array.isArray(body.tlds)
-    ? body.tlds.filter((t: unknown): t is string => typeof t === "string" && COMMON_TLDS.includes(t))
-    : DEFAULT_SEARCH_TLDS;
-  const extensions = await Promise.all(requested.map(async (tld) => ({ tld, pricing: await getDomainPricing(tld) })));
-  const results = await Promise.all(extensions.map(async ({ tld, pricing }) => {
-    const domain = `${name}${tld}`;
-    const purchasable = Boolean(pricing?.enabled && pricing.registrationPriceMinor > 0);
+  if (!provider.isConfigured()) return NextResponse.json({ results: [], configured: false, purchasesEnabled: false, message: domainServiceUnavailableMessage });
+  const results = await Promise.all(requested.map(async tld => {
+    const domain = name + tld;
+    const base = { domain, tld, currency: "NGN", available: false, purchasable: false };
     try {
-      const found = await provider.searchAvailability(domain);
-      return {
-        domain,
-        tld,
-        available: found.available,
-        premium: Boolean(found.premium),
-        purchasable,
-        priceCents: purchasable ? pricing!.registrationPriceMinor : undefined,
-        renewalPriceCents: purchasable ? pricing!.renewalPriceMinor : undefined,
-        currency: "NGN" as const,
-      };
-    } catch {
-      return {
-        domain,
-        tld,
-        available: false,
-        lookupFailed: true,
-        premium: false,
-        purchasable,
-        priceCents: purchasable ? pricing!.registrationPriceMinor : undefined,
-        renewalPriceCents: purchasable ? pricing!.renewalPriceMinor : undefined,
-        currency: "NGN" as const,
-      };
+      const pending = searches.get(domain) ?? provider.searchAvailability(domain).finally(() => searches.delete(domain));
+      searches.set(domain, pending);
+      const found = await pending;
+      const result = { ...base, available: found.available, premium: found.premium };
+      if (!found.available) {
+        if (!areDomainTransfersEnabled()) return result;
+        const pricing = await getDomainPricing(tld).catch(() => null);
+        if (pricing?.enabled && pricing.transferPriceMinor && pricing.transferPriceMinor > 0 && !found.premium)
+          return { ...result, transferPriceCents: pricing.transferPriceMinor };
+        return result;
+      }
+      if (found.premium || !found.providerPriceMinor || !found.providerCurrency) return result;
+      try {
+        const pricing = await getDomainPricing(tld);
+        if (!pricing?.enabled) return result;
+        assertProfitable(pricing, { domain, years: 1, amountMinor: found.providerPriceMinor, currency: found.providerCurrency });
+        return { ...result, purchasable: true, priceCents: pricing.registrationPriceMinor, renewalPriceCents: pricing.renewalPriceMinor };
+      } catch {
+        console.warn("Domain pricing unavailable", { tld });
+        return result;
+      }
+    } catch (error) {
+      const code = error instanceof DomainProviderError ? error.code : "UNEXPECTED";
+      if (code === "UNSUPPORTED_TLD") return { ...base, unsupported: true };
+      if (code === "INVALID_DOMAIN") return { ...base, invalid: true };
+      console.error("Domain search failed", { tld, code });
+      return { ...base, lookupFailed: true };
     }
   }));
-  return NextResponse.json({ results, configured: true, provider: provider.name, purchasesEnabled: areNewDomainPurchasesEnabled() && canCallerPurchaseDomains(caller), suggestions: [`${name}hq.com`, `${name}online.com`, `${name}app.com`] });
+  return NextResponse.json({ results, configured: true, provider: provider.name, purchasesEnabled: areNewDomainPurchasesEnabled() && canCallerPurchaseDomains(caller) });
 }

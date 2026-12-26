@@ -81,10 +81,11 @@ export async function POST(request: Request) {
         } else {
           const order = await getDomainOrderByReference(reference);
           if (order) {
+            if (order.paymentStatus !== "pending" || order.registrationStatus !== "payment_pending") return NextResponse.json({ received: true });
+            if (verified.status !== "success" || verified.amount !== order.amountCents || verified.currency !== order.currency || verified.metadata?.userId !== order.userId || verified.metadata?.purpose !== "domain_registration" || verified.metadata?.orderId !== order.id || verified.reference !== reference || verified.metadata?.domain !== order.domain) throw new Error("Domain payment mismatch.");
             if (!areNewDomainPurchasesEnabled()) {
               await saveDomainOrder({ ...order, paymentStatus: "admin_review", registrationStatus: "needs_review", refundState: "admin_review", reconciliationRequired: true, errorMessage: "Payment received while domain registration was disabled.", updatedAt: new Date().toISOString() });
-            } else if (order.paymentStatus !== "paid") {
-              if (verified.status !== "success" || verified.amount !== order.amountCents || verified.currency !== order.currency || verified.metadata?.userId !== order.userId) throw new Error("Verified payment details do not match the domain order.");
+            } else {
               if (!order.registrant || !order.registrarTermsAcceptedAt) throw new Error("Domain order is missing registrant details or consent.");
               await registerPaidDomain(reference, order.userId, order.registrant);
             }

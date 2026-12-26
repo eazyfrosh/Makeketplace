@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyCaller } from "@/lib/licensing/verify-auth";
-import { assertProfitable, calculateDomainPrice, getDomainPricing } from "@/lib/domain-pricing";
+import { assertProfitable, getDomainPricing } from "@/lib/domain-pricing";
 import { areNewDomainPurchasesEnabled, canCallerPurchaseDomains, defaultDomainProvider } from "@/lib/domains/registry";
 import { getTld, isCompleteRegistrant, isValidDomain, normalizeDomain, sanitizeRegistrant } from "@/types/domains";
 import { saveDomainOrder } from "@/lib/domains/store";
@@ -9,13 +9,13 @@ import { generateId } from "@/lib/licensing/keys";
 const secret = process.env.PAYSTACK_SECRET_KEY;
 const origins = { "elite-broker": "https://premium-broker-platform.vercel.app", volterra: "https://tesla-blush-nine.vercel.app" } as const;
 
-export async function POST(request: Request) {
+async function initialize(request: Request) {
   const caller = await verifyCaller(request);
   if (!caller) return NextResponse.json({ error: "Sign in to buy a domain." }, { status: 401 });
   if (!areNewDomainPurchasesEnabled() || !canCallerPurchaseDomains(caller)) return NextResponse.json({ error: "Domain purchases are not available yet. No payment was taken.", code: "DOMAIN_PURCHASES_DISABLED" }, { status: 503 });
   const body = await request.json().catch(() => ({}));
   const domain = normalizeDomain(String(body.domain ?? ""));
-  if (!isValidDomain(domain)) return NextResponse.json({ error: "Enter a valid domain name." }, { status: 400 });
+  if (domain !== String(body.domain).trim().toLowerCase() || !isValidDomain(domain)) return NextResponse.json({ error: "Enter a valid domain name." }, { status: 400 });
   const provider = defaultDomainProvider(); const availability = await provider.searchAvailability(domain);
   if (!availability.available) return NextResponse.json({ error: "That domain is no longer available." }, { status: 409 });
   if (availability.premium) return NextResponse.json({ error: "Premium domains require a separate confirmed quote." }, { status: 409 });
@@ -25,10 +25,12 @@ export async function POST(request: Request) {
   const templateSiteId = /^[a-f0-9]{24}$/.test(String(body.templateSiteId ?? "")) ? String(body.templateSiteId) : undefined;
   const templateSiteUrl = templateId && templateSiteId ? `${origins[templateId]}/site/${templateSiteId}` : undefined;
   const pricing = await getDomainPricing(getTld(domain)); if (!pricing?.enabled) return NextResponse.json({ error: "This extension is not available for purchase." }, { status: 409 });
-  const quote = availability.providerPriceMinor !== undefined && availability.providerCurrency
-    ? { domain, years: 1, amountMinor: availability.providerPriceMinor, currency: availability.providerCurrency, premium: false }
-    : await provider.getPrice(domain, 1);
-  assertProfitable(pricing, quote); const amountCents = await calculateDomainPrice(getTld(domain));
+  if (!availability.providerPriceMinor || !availability.providerCurrency || body.expectedAmount !== pricing.registrationPriceMinor) {
+    return NextResponse.json({ error: "Price unavailable or changed. Search again before paying." }, { status: 409 });
+  }
+  const quote = { domain, years: 1, amountMinor: availability.providerPriceMinor, currency: availability.providerCurrency, premium: false };
+  assertProfitable(pricing, quote);
+  const amountCents = pricing.registrationPriceMinor;
   const orderId = generateId("dorder");
   const reference = `${orderId}_${Date.now()}`;
   const now = new Date().toISOString();
@@ -39,4 +41,12 @@ export async function POST(request: Request) {
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.data?.authorization_url) return NextResponse.json({ error: "Unable to start Paystack checkout." }, { status: 502 });
   return NextResponse.json({ demo: false, orderId, reference, amountCents, authorizationUrl: data.data.authorization_url });
+}
+
+export async function POST(request: Request) {
+  try { return await initialize(request); }
+  catch {
+    console.error("Domain checkout initialization failed");
+    return NextResponse.json({ error: "Could not confirm checkout. Check your orders before trying again." }, { status: 503 });
+  }
 }

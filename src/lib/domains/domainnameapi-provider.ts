@@ -36,6 +36,9 @@ function config(): Config | null {
   const environment: Environment = process.env.DOMAINNAMEAPI_ENVIRONMENT === "production" ? "production" : "test";
   const baseUrl = (process.env.DOMAINNAMEAPI_BASE_URL?.trim() || (environment === "production" ? PROD_URL : TEST_URL)).replace(/\/$/, "");
   const nameservers = (process.env.DOMAINNAMEAPI_DEFAULT_NAMESERVERS || "tr.apiname.com,eu.apiname.com").split(",").map((value) => value.trim()).filter(Boolean);
+  if (process.env.VERCEL_ENV === "production" && environment !== "production") return null;
+  if (baseUrl !== (environment === "production" ? PROD_URL : TEST_URL)) return null;
+  if ((process.env.RESELLERCLUB_CONNECTOR_URL || process.env.RESELLERCLUB_CONNECTOR_SECRET) && !isDomainConnectorConfigured()) return null;
   if (!resellerId || !apiKey || nameservers.length < 2) return null;
   return { resellerId, apiKey, baseUrl, environment, nameservers };
 }
@@ -54,7 +57,8 @@ function providerMessage(status: number, body: Json | null) {
 
 function providerErrorCode(body: Json | null) {
   const nestedError = asObject(body?.error);
-  return String(body?.code ?? body?.errorCode ?? nestedError.code ?? nestedError.Code ?? "unknown").replace(/^API_/i, "").slice(0, 80);
+  const value = String(nestedError.code ?? body?.errorCode ?? body?.code ?? nestedError.Code ?? "unknown").replace(/^API_/i, "");
+  return /^[a-zA-Z0-9_.:-]{1,80}$/.test(value) ? value : "unknown";
 }
 
 function providerEnvelopeError(body: Json) {
@@ -71,12 +75,14 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: strin
   const current = config();
   if (!current) throw new DomainProviderError("PROVIDER_NOT_CONFIGURED", "Domain Name API credentials are not configured.");
   const url = new URL(`${current.baseUrl}/${path.replace(/^\//, "")}`);
-  const options: RequestInit = { method, cache: "no-store", headers: { "X-API-KEY": current.apiKey, "__reseller": current.resellerId, Accept: "application/json", "Content-Type": "application/json" } };
+  const options: RequestInit = { method, redirect: "error", cache: "no-store", headers: { "X-API-KEY": current.apiKey, "__reseller": current.resellerId, Accept: "application/json", "Content-Type": "application/json" } };
   if (method === "GET" || method === "DELETE") {
     if (data && typeof data === "object") for (const [key, value] of Object.entries(data as Json)) if (value !== undefined) url.searchParams.set(key, String(value));
   } else if (data !== undefined) options.body = JSON.stringify(data);
-  const attempts = chargeable ? 1 : 2;
+  const search = path === "domains/search";
+  const attempts = search || method === "GET" ? 2 : 1;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (attempt) await new Promise(resolve => setTimeout(resolve, 750 * 2 ** (attempt - 1) + Math.random() * 250));
     await paceRequest(chargeable, path);
     let responseStatus = 0;
     let responseOk = false;
@@ -102,12 +108,23 @@ async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: strin
         body = await response.json().catch(() => null) as T & Json | null;
       }
     } catch (error) {
-      if (error instanceof DomainProviderError) throw error;
+      console.error("Registrar transport failure", { operation: path.split("?")[0], attempt, code: error instanceof DomainProviderError ? error.code : "NETWORK", connector: isDomainConnectorConfigured() });
+      if (error instanceof DomainProviderError && error.code !== "PROVIDER_UNREACHABLE") throw error;
       if (!chargeable && attempt + 1 < attempts) continue;
       throw new DomainProviderError(chargeable ? "PROVIDER_OUTCOME_UNKNOWN" : "PROVIDER_UNREACHABLE", chargeable ? "The provider response is uncertain and requires reconciliation." : "Domain Name API could not be reached.");
     }
     // Several successful DNS write endpoints intentionally return HTTP 200
     // without a JSON response body. The HTTP status is authoritative there.
+    const code = providerErrorCode(body);
+    const state = String(asObject(body?.info).status ?? "").toUpperCase();
+    if (search && (code.endsWith(":Domain:10004") || state === "UNSUPPORTEDTLD")) throw new DomainProviderError("UNSUPPORTED_TLD", "Unsupported extension.");
+    if (search && (code.endsWith(":Domain:10005") || state === "INVALIDDOMAINNAME")) throw new DomainProviderError("INVALID_DOMAIN", "Invalid domain.");
+    if (chargeable && (!body || responseStatus >= 500 || responseStatus === 408 || !responseStatus)) throw new DomainProviderError("PROVIDER_OUTCOME_UNKNOWN", "Registration needs review.");
+    if (search && (responseStatus >= 500 || responseStatus === 408 || !responseStatus || code.endsWith(":Domain:10017") || (responseOk && !body?.error && body?.success !== false && !["AVAILABLE", "NOTAVAILABLE"].includes(state)))) {
+      console.warn("Temporary registrar lookup failure", { responseStatus, code, attempt });
+      if (attempt + 1 < attempts) continue;
+      throw new DomainProviderError("PROVIDER_UNREACHABLE", "Lookup temporarily unavailable.");
+    }
     if (responseOk && (body === null || !providerEnvelopeError(body))) return (body ?? {}) as T;
     const message = providerMessage(responseStatus, body);
     const duplicateDnsRecord = method === "POST" && path.split("?")[0] === "domains/zones"
@@ -215,7 +232,11 @@ export class DomainNameApiProvider implements DomainProvider {
     const normalized = normalizeDomain(domain); const { name, tld } = tldParts(normalized);
     const response = await request<Json>("POST", "domains/search", { domainName: normalized });
     const item = asObject(response.info); const status = String(item.status ?? "unknown").trim().toLowerCase(); const price = Number(item.price);
-    return { domain: normalized, available: ["available", "1", "true"].includes(status), providerStatus: status, premium: Boolean(item.isPremium), providerPriceMinor: Number.isFinite(price) ? Math.round(price * 100) : undefined, providerCurrency: typeof item.currency === "string" ? item.currency : undefined, name, tld };
+    if (response.success !== true || String(item.domainName).toLowerCase() !== normalized || !["available", "notavailable"].includes(status)) {
+      throw new DomainProviderError("PROVIDER_REJECTED", "Unconfirmed domain lookup.");
+    }
+    const quoted = item.period === 1 && item.isDocumentRequired === false && item.isPremium === false && typeof item.price === "number" && price > 0 && Number.isSafeInteger(Math.round(price * 100));
+    return { domain: normalized, available: status === "available", providerStatus: status, premium: item.isPremium === true, providerPriceMinor: quoted ? Math.round(price * 100) : undefined, providerCurrency: typeof item.currency === "string" ? item.currency : undefined, name, tld };
   }
   async getPrice(domain: string, years = 1) {
     const availability = await this.searchAvailability(domain);
@@ -228,7 +249,11 @@ export class DomainNameApiProvider implements DomainProvider {
     void input.idempotencyKey;
     const current = config(); if (!current) throw new DomainProviderError("PROVIDER_NOT_CONFIGURED", "Domain Name API is not configured.");
     const result = await request<Json>("POST", "domains/register-with-contacts", { domainName: normalizeDomain(input.domain), period: input.years, nameServers: current.nameservers, contacts: contacts(input.registrant), tldAttributes: {} }, true);
-    return mapDomain(input.domain, result);
+    const registration = mapDomain(input.domain, result);
+    if (result.success !== true || registration.domain !== normalizeDomain(input.domain) || registration.status.toLowerCase() !== "active" || !registration.providerReference || !registration.expiresAt || !Number.isFinite(Date.parse(registration.expiresAt))) {
+      throw new DomainProviderError("PROVIDER_OUTCOME_UNKNOWN", "The registrar has not confirmed activation.");
+    }
+    return registration;
   }
   async getRegistrationStatus(providerDomainId: string) { const result = await request<Json>("GET", "domains/info", { DomainName: providerDomainId }); return mapDomain(providerDomainId, result); }
   async getNameservers(providerDomainId: string) { const result = await request<Json>("GET", "domains/info", { DomainName: providerDomainId }); const values = result.nameservers ?? result.nameServers ?? result.NameServers; return Array.isArray(values) ? values.map(String) : []; }
@@ -295,7 +320,17 @@ export class DomainNameApiProvider implements DomainProvider {
     const result = await request<unknown>("GET", "domains/zones", { domainName: domain });
     return parseZoneRecords(domain, result);
   }
-  async renewDomain(input: { providerDomainId: string; domain: string; years: number }) { const result = await request<Json>("POST", "domains/renew", { domainName: input.domain, period: input.years }, true); return mapDomain(input.domain, { ...result, id: input.providerDomainId }); }
+  async renewDomain(input: { providerDomainId: string; domain: string; years: number; currentExpiration: string }) {
+    const previous = Date.parse(input.currentExpiration);
+    if (!Number.isFinite(previous) || input.years !== 1) throw new DomainProviderError("UNSUPPORTED_OPERATION", "Check expiry and term before renewal.");
+    const result = await request<Json>("POST", "domains/renew", { domainName: input.domain, period: input.years }, true);
+    const updated = mapDomain(input.domain, result);
+    if (result.success !== true || updated.domain !== normalizeDomain(input.domain) || updated.status.toLowerCase() !== "active" ||
+        !updated.providerReference || !updated.expiresAt || !(Date.parse(updated.expiresAt) > previous)) {
+      throw new DomainProviderError("PROVIDER_OUTCOME_UNKNOWN", "Renewal requires review.");
+    }
+    return updated;
+  }
   async getExpiration(providerDomainId: string) { return (await this.getRegistrationStatus(providerDomainId)).expiresAt; }
   async transferDomain(input: { domain: string; authCode: string; years: number; registrant: Registrant; idempotencyKey: string }) { void input.idempotencyKey; const result = await request<Json>("POST", "domains/transfer", { domainName: normalizeDomain(input.domain), authCode: input.authCode, period: input.years, contacts: contacts(input.registrant) }, true); return mapDomain(input.domain, result); }
   async getStatus(): Promise<DomainProviderStatus> { const current = config(); if (!current) return { configured: false, environment: "test" }; const result = await request<Json>("GET", "deposit/accounts/me", { currency: "USD" }); const value = Number(result.usdBalance ?? 0); return { configured: true, environment: current.environment, balanceMinor: Number.isFinite(value) ? Math.round(value * 100) : undefined, currency: "USD" }; }

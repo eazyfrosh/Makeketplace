@@ -6,7 +6,7 @@ import { domainNameApiProvider } from "@/lib/domains/domainnameapi-provider";
 import { areDomainRenewalsEnabled, areDomainTransfersEnabled, areNewDomainPurchasesEnabled } from "@/lib/domains/registry";
 import { listDomainPricing, saveDomainPricing } from "@/lib/domain-pricing";
 
-const pricingSchema = z.object({ tld: z.string().regex(/^\.[a-z0-9.]{2,30}$/), registrationPriceMinor: z.number().int().min(0), renewalPriceMinor: z.number().int().min(0), transferPriceMinor: z.number().int().min(0).nullable(), enabled: z.boolean(), minimumProfitMinor: z.number().int().min(0) });
+const pricingSchema = z.object({ tld: z.string().regex(/^\.[a-z0-9.]{2,30}$/), registrationPriceMinor: z.number().int().min(0), renewalPriceMinor: z.number().int().min(0), transferPriceMinor: z.number().int().min(0).nullable(), enabled: z.boolean(), markupPercent: z.number().min(0).max(1000).optional(), minimumProfitMinor: z.number().int().min(0) });
 
 export async function GET(request: Request) {
   const admin = await verifyAdminCaller(request); if (!admin) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
@@ -16,8 +16,10 @@ export async function GET(request: Request) {
   const filteredOrders = q ? orders.filter((o) => `${o.domain} ${o.userId} ${o.paystackReference} ${o.registrarOrderId ?? ""} ${o.provider ?? ""}`.toLowerCase().includes(q)) : orders;
   const revenueCents = orders.filter((o) => o.paymentStatus === "paid").reduce((sum, order) => sum + order.amountCents, 0);
   let providerStatus = { configured: domainNameApiProvider.isConfigured(), environment: process.env.DOMAINNAMEAPI_ENVIRONMENT === "production" ? "production" : "test" as "production" | "test" };
-  if (searchParams.get("test") === "1" && domainNameApiProvider.isConfigured()) {
+  if (searchParams.get("test") === "1") {
+    if (!domainNameApiProvider.isConfigured()) return NextResponse.json({error:"Check the registrar environment, URL, credentials and connector settings."}, {status:503});
     try {
+      await domainNameApiProvider.searchAvailability("example.com");
       providerStatus = { ...providerStatus, ...await domainNameApiProvider.getStatus() };
     } catch (error) {
       return NextResponse.json(

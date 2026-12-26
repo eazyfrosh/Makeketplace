@@ -10,7 +10,9 @@ type ConnectorResponse = Record<string, unknown> & { ok?: boolean; domain?: stri
 function configuration() {
   const url = process.env.RESELLERCLUB_CONNECTOR_URL?.trim().replace(/\/$/, "");
   const secret = process.env.RESELLERCLUB_CONNECTOR_SECRET?.trim();
-  return url && secret && secret.length >= 32 ? { url, secret } : null;
+  if (!url || !secret || secret.length < 32) return null;
+  if (process.env.NODE_ENV === "production" && !url.startsWith("https://")) return null;
+  return { url, secret };
 }
 
 export function isDomainConnectorConfigured() { return configuration() !== null; }
@@ -29,11 +31,20 @@ export async function signedConnectorRequest(path: string, payload: Record<strin
       headers: { "Content-Type": "application/json", "X-EazyTool-Timestamp": timestamp, "X-EazyTool-Nonce": nonce, "X-EazyTool-Signature": signature },
       body,
       cache: "no-store",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(28_000),
+      redirect: "error",
     });
-  } catch { throw new DomainProviderError("PROVIDER_UNREACHABLE", "Domain service could not be reached."); }
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause as { code?: string } | undefined : undefined;
+    const reason = cause?.code ?? (error instanceof Error ? error.name : "");
+    console.error("Registrar connector transport failed", {
+      operation: payload.operation, reason: /^[A-Za-z0-9_]{1,64}$/.test(reason) ? reason : "NETWORK",
+    });
+    throw new DomainProviderError("PROVIDER_UNREACHABLE", "Domain service could not be reached.");
+  }
   const data = await response.json().catch(() => null) as ConnectorResponse | null;
   if (!response.ok || !data?.ok) {
+    console.warn("Registrar connector rejected request", { status: response.status, operation: payload.operation });
     if (data?.code === "PROVIDER_NOT_CONFIGURED" || data?.code === "REGISTRATION_DISABLED") throw new DomainProviderError("PROVIDER_NOT_CONFIGURED", data.message ?? "Domain purchases are disabled.");
     if (data?.code === "DOMAIN_UNAVAILABLE") throw new DomainProviderError("DOMAIN_UNAVAILABLE", data.message ?? "The domain is unavailable.");
     throw new DomainProviderError(response.status === 401 || response.status === 403 ? "PROVIDER_REJECTED" : "PROVIDER_UNREACHABLE", data?.message ?? data?.code ?? "Domain provider request failed.");

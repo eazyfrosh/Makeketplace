@@ -47,8 +47,12 @@ export function quoteCostInNgnMinor(quote: DomainPriceQuote) {
 export function assertProfitable(price: DomainPricing, quote: DomainPriceQuote) {
   if (quote.premium) throw new Error("PREMIUM_DOMAIN_REQUIRES_QUOTE");
   const providerCost = quoteCostInNgnMinor(quote); const feeBps = Number(process.env.DOMAIN_PAYMENT_FEE_BPS ?? 200); const fixedFee = Number(process.env.DOMAIN_PAYMENT_FIXED_FEE_MINOR ?? 0);
+  const markup = price.markupPercent ?? 0;
+  if (![price.registrationPriceMinor, price.renewalPriceMinor, providerCost, quote.amountMinor].every(n => Number.isSafeInteger(n) && n > 0) ||
+      ![feeBps, fixedFee, price.minimumProfitMinor].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      !Number.isFinite(markup) || markup < 0 || quote.years !== 1) throw new Error("INVALID_DOMAIN_PRICE");
   const fees = Math.ceil(price.registrationPriceMinor * feeBps / 10_000) + fixedFee;
-  if (price.registrationPriceMinor - providerCost - fees < price.minimumProfitMinor) throw new Error("DOMAIN_PRICE_BELOW_MINIMUM_MARGIN");
+  if (price.registrationPriceMinor - providerCost - fees < price.minimumProfitMinor + Math.ceil(providerCost * markup / 100)) throw new Error("DOMAIN_PRICE_BELOW_MINIMUM_MARGIN");
   return { providerCostNgnMinor: providerCost, estimatedFeesMinor: fees };
 }
 export function formatDomainPrice(minor: number) { return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(minor / 100); }
